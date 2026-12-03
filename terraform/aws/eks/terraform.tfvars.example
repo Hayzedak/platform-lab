@@ -1,0 +1,9 @@
+region              = "eu-west-1"
+name                = "platform-lab"
+environment         = "dev"
+kubernetes_version  = "1.35"
+node_instance_types = ["t3.large"]
+node_capacity_type  = "ON_DEMAND"
+single_nat_gateway  = true
+# Lock the API down to your own IP: curl -s ifconfig.me
+api_allowed_cidrs = ["203.0.113.10/32"]
