@@ -1,0 +1,58 @@
+# platform-lab
+
+A production-style, GitOps-driven Kubernetes platform on **AWS EKS** (and later **Azure AKS**), built the way I'd build one at work: everything in code, everything reviewed, nothing clicked in a console.
+
+> Status: 🚧 Phase 1 (foundations). See the [roadmap](#roadmap).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  dev[Engineer] -->|PR| gh[GitHub]
+  gh -->|fmt / validate / tflint / trivy| ci[GitHub Actions]
+  ci -->|OIDC, no static keys| aws[(AWS)]
+  subgraph aws_vpc[VPC · 3 AZs]
+    eks[EKS control plane]
+    ng[Managed node group<br/>+ Karpenter]
+  end
+  aws --> aws_vpc
+  gh -->|desired state| argo[ArgoCD]
+  argo -->|sync| eks
+  eks --> obs[Prometheus · Grafana · Loki · Tempo]
+  eks --> pol[Kyverno · Trivy Operator]
+```
+
+## Repository layout
+
+```
+terraform/
+  aws/eks/          # VPC + EKS cluster (terraform-aws-modules), IRSA, add-ons
+gitops/             # (Phase 2) ArgoCD app-of-apps and platform add-ons
+.github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan
+```
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS 1.31, managed node group, IRSA, Terraform CI | 🚧 |
+| 2. GitOps | ArgoCD app-of-apps, ingress-nginx, cert-manager, External Secrets (AWS Secrets Manager) | ⏳ |
+| 3. Scaling & cost | Karpenter (spot + on-demand), HPA, PodDisruptionBudgets, OpenCost | ⏳ |
+| 4. Observability | kube-prometheus-stack, Loki, Tempo, OpenTelemetry Collector, SLO dashboards | ⏳ |
+| 5. Security | Kyverno policies, Trivy Operator, Pod Security Standards, network policies | ⏳ |
+| 6. Multi-cloud | Same platform on AKS with Terraform; shared GitOps repo | ⏳ |
+| 7. Reliability | Chaos experiments (Chaos Mesh), runbooks, game days | ⏳ |
+
+## Getting started
+
+```bash
+cd terraform/aws/eks
+cp terraform.tfvars.example terraform.tfvars   # set region / names
+terraform init
+terraform plan
+terraform apply                                  # creates billable resources
+aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)" --region "$(terraform output -raw region)"
+kubectl get nodes
+```
+
+Tear down with `terraform destroy` when you're done. EKS costs about $0.10/hour for the control plane plus nodes and NAT.
