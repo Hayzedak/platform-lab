@@ -2,7 +2,7 @@
 
 A production-style, GitOps-driven Kubernetes platform on **AWS EKS** (and later **Azure AKS**), built the way I'd build one at work: everything in code, everything reviewed, nothing clicked in a console.
 
-> Status: 🚧 Phase 1 (foundations). See the [roadmap](#roadmap).
+> Status: ✅ Phase 1 (foundations) · 🚧 Phase 2 (GitOps). See the [roadmap](#roadmap).
 
 ## Architecture
 
@@ -27,7 +27,11 @@ flowchart LR
 ```
 terraform/
   aws/eks/          # VPC + EKS cluster (terraform-aws-modules), IRSA, add-ons
-gitops/             # (Phase 2) ArgoCD app-of-apps and platform add-ons
+gitops/
+  bootstrap/        # One-time Argo CD Helm install + values
+  root.yaml         # App-of-apps: syncs projects/ and apps/
+  projects/         # AppProjects (guard-rails: allowed sources and destinations)
+  apps/             # One Argo CD Application per platform add-on
 .github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan
 ```
 
@@ -35,8 +39,8 @@ gitops/             # (Phase 2) ArgoCD app-of-apps and platform add-ons
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS 1.31, managed node group, IRSA, Terraform CI | 🚧 |
-| 2. GitOps | ArgoCD app-of-apps, ingress-nginx, cert-manager, External Secrets (AWS Secrets Manager) | ⏳ |
+| 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS, managed node group, IRSA / Pod Identity, Terraform CI | ✅ |
+| 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller + Gateway API, External Secrets (AWS Secrets Manager) | 🚧 |
 | 3. Scaling & cost | Karpenter (spot + on-demand), HPA, PodDisruptionBudgets, OpenCost | ⏳ |
 | 4. Observability | kube-prometheus-stack, Loki, Tempo, OpenTelemetry Collector, SLO dashboards | ⏳ |
 | 5. Security | Kyverno policies, Trivy Operator, Pod Security Standards, network policies | ⏳ |
@@ -53,6 +57,9 @@ terraform plan
 terraform apply                                  # creates billable resources
 aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)" --region "$(terraform output -raw region)"
 kubectl get nodes
+
+# Phase 2: hand the cluster to GitOps
+./gitops/bootstrap/install.sh
 ```
 
 Tear down with `terraform destroy` when you're done. EKS costs about $0.10/hour for the control plane plus nodes and NAT.

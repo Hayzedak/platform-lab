@@ -1,0 +1,22 @@
+# AppProject: the guard-rails every platform Application runs inside.
+# Restricts which Git/Helm sources may be deployed and where.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Cluster add-ons owned by the platform team
+  sourceRepos:
+    - https://github.com/Hayzedak/platform-lab.git
+    - https://charts.jetstack.io
+    - https://argoproj.github.io/argo-helm
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  # Platform add-ons legitimately install CRDs, webhooks and cluster roles
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  orphanedResources:
+    warn: true

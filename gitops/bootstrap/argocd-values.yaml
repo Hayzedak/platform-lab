@@ -1,0 +1,40 @@
+# Helm values for the Argo CD bootstrap install (chart argo/argo-cd).
+# Only the bootstrap is installed by hand; afterwards Argo CD manages everything
+# under gitops/ (including later upgrades of these values via an Application).
+
+global:
+  domain: argocd.platform-lab.local
+  # Keep platform components on the stable "system" node group
+  nodeSelector:
+    platform-lab/pool: system
+
+configs:
+  params:
+    # TLS is terminated at the load balancer / Gateway in Phase 2b
+    server.insecure: true
+  cm:
+    # Argo CD 3.x already tracks resources by annotation (not the instance label).
+    # Ignore aggregated ClusterRole rules, which controllers fill in at runtime.
+    resource.compareoptions: |
+      ignoreAggregatedRoles: true
+
+controller:
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1Gi }
+
+repoServer:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+server:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+# Not needed for a single-cluster lab
+dex:
+  enabled: false
+notifications:
+  enabled: false

@@ -1,0 +1,25 @@
+# App-of-apps root. Applied once by gitops/bootstrap/install.sh; from then on
+# adding a file under gitops/apps/ is all it takes to deploy something.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Hayzedak/platform-lab.git
+    targetRevision: main
+    path: gitops
+    directory:
+      recurse: true
+      include: "{projects/*.yaml,apps/*.yaml}"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
