@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+  annotations:
+    # CRDs and webhooks must exist before anything that issues certificates
+    argocd.argoproj.io/sync-wave: "-10"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    targetRevision: v1.21.3
+    helm:
+      valuesObject:
+        crds:
+          enabled: true
+          keep: true
+        replicaCount: 2
+        podDisruptionBudget:
+          enabled: true
+        nodeSelector:
+          platform-lab/pool: system
+        webhook:
+          replicaCount: 2
+          nodeSelector:
+            platform-lab/pool: system
+        cainjector:
+          nodeSelector:
+            platform-lab/pool: system
+        prometheus:
+          enabled: true
+          servicemonitor:
+            enabled: false # turned on in Phase 4 once kube-prometheus-stack exists
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
