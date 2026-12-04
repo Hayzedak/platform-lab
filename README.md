@@ -59,7 +59,7 @@ aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)" --regio
 kubectl get nodes
 
 # Phase 2: hand the cluster to GitOps
-./gitops/bootstrap/install.sh
+cd ../../.. && ./gitops/bootstrap/install.sh
 ```
 
 Tear down with `terraform destroy` when you're done. EKS costs about $0.10/hour for the control plane plus nodes and NAT.
