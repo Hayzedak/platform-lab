@@ -1,0 +1,45 @@
+name: gitops
+
+on:
+  push:
+    branches: [main]
+    paths: ["gitops/**", ".yamllint.yaml", ".github/workflows/gitops.yml"]
+  pull_request:
+    paths: ["gitops/**", ".yamllint.yaml", ".github/workflows/gitops.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitops-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KUBECONFORM_VERSION: v0.8.0
+
+jobs:
+  lint:
+    name: yamllint / kubeconform / shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: yamllint
+        run: yamllint --strict gitops/
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+
+      - name: kubeconform (with CRD schemas for Argo CD)
+        run: |
+          # Helm values files are not Kubernetes objects
+          find gitops -name '*.yaml' ! -name '*values*.yaml' -print0 \
+            | xargs -0 kubeconform -strict -summary \
+                -schema-location default \
+                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+      - name: shellcheck
+        run: shellcheck gitops/bootstrap/*.sh
