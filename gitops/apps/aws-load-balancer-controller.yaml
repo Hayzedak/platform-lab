@@ -1,0 +1,45 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-load-balancer-controller
+  namespace: argocd
+  annotations:
+    # Webhooks must be ready before any Service/Ingress that needs them
+    argocd.argoproj.io/sync-wave: "-5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://aws.github.io/eks-charts
+    chart: aws-load-balancer-controller
+    targetRevision: 3.7.1
+    helm:
+      valuesObject:
+        clusterName: platform-lab
+        # Nodes enforce IMDSv2 with hop limit 1, so pods can't read instance metadata.
+        # Give the region explicitly and let the controller find the VPC by its Name tag.
+        region: eu-west-1
+        vpcTags:
+          Name: platform-lab
+        # IAM comes from the Pod Identity association in terraform/aws/eks/addons-iam.tf;
+        # no IRSA annotation needed, the name just has to match.
+        serviceAccount:
+          create: true
+          name: aws-load-balancer-controller
+        replicaCount: 2
+        podDisruptionBudget:
+          maxUnavailable: 1
+        nodeSelector:
+          platform-lab/pool: system
+        # Use IP targets so traffic goes straight to pods (needed for Fargate/Karpenter, faster failover)
+        defaultTargetType: ip
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

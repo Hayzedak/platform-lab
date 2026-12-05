@@ -32,3 +32,8 @@ output "configure_kubectl" {
   description = "Command to point kubectl at the cluster."
   value       = "aws eks update-kubeconfig --name ${module.eks.cluster_name} --region ${var.region}"
 }
+
+output "aws_lb_controller_role_arn" {
+  description = "IAM role used by the AWS Load Balancer Controller (via Pod Identity)."
+  value       = module.aws_lb_controller_pod_identity.iam_role_arn
+}

@@ -11,6 +11,7 @@ spec:
     - https://github.com/Hayzedak/platform-lab.git
     - https://charts.jetstack.io
     - https://argoproj.github.io/argo-helm
+    - https://aws.github.io/eks-charts
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"
