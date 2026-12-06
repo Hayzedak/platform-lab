@@ -37,3 +37,8 @@ output "aws_lb_controller_role_arn" {
   description = "IAM role used by the AWS Load Balancer Controller (via Pod Identity)."
   value       = module.aws_lb_controller_pod_identity.iam_role_arn
 }
+
+output "external_secrets_role_arn" {
+  description = "IAM role used by External Secrets Operator (via Pod Identity)."
+  value       = module.external_secrets_pod_identity.iam_role_arn
+}

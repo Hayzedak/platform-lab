@@ -19,3 +19,28 @@ module "aws_lb_controller_pod_identity" {
     }
   }
 }
+
+data "aws_caller_identity" "current" {}
+
+# External Secrets Operator: read-only access to secrets under the "platform-lab/"
+# prefix in Secrets Manager, nothing else. Secrets use the AWS-managed KMS key,
+# so no kms:Decrypt grant is needed.
+module "external_secrets_pod_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "~> 2.12"
+
+  name = "${var.name}-external-secrets"
+
+  attach_external_secrets_policy        = true
+  external_secrets_secrets_manager_arns = ["arn:aws:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${var.name}/*"]
+  external_secrets_kms_decrypt_all_keys = false
+  external_secrets_create_permission    = false
+
+  associations = {
+    this = {
+      cluster_name    = module.eks.cluster_name
+      namespace       = "external-secrets"
+      service_account = "external-secrets"
+    }
+  }
+}
