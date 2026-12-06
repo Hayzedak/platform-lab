@@ -12,6 +12,7 @@ spec:
     - https://charts.jetstack.io
     - https://argoproj.github.io/argo-helm
     - https://aws.github.io/eks-charts
+    - https://charts.external-secrets.io
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"

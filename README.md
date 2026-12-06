@@ -32,6 +32,8 @@ gitops/
   root.yaml         # App-of-apps: syncs projects/ and apps/
   projects/         # AppProjects (guard-rails: allowed sources and destinations)
   apps/             # One Argo CD Application per platform add-on
+  manifests/        # Plain manifests synced by apps/ (e.g. ClusterSecretStore)
+  examples/         # Usage examples, not synced
 .github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan
 ```
 
@@ -40,7 +42,7 @@ gitops/
 | Phase | Scope | Status |
 |---|---|---|
 | 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS, managed node group, IRSA / Pod Identity, Terraform CI | ✅ |
-| 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller + Gateway API, External Secrets (AWS Secrets Manager) | 🚧 |
+| 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller ✅, External Secrets (AWS Secrets Manager) ✅, Gateway API | 🚧 |
 | 3. Scaling & cost | Karpenter (spot + on-demand), HPA, PodDisruptionBudgets, OpenCost | ⏳ |
 | 4. Observability | kube-prometheus-stack, Loki, Tempo, OpenTelemetry Collector, SLO dashboards | ⏳ |
 | 5. Security | Kyverno policies, Trivy Operator, Pod Security Standards, network policies | ⏳ |
