@@ -42,3 +42,13 @@ output "external_secrets_role_arn" {
   description = "IAM role used by External Secrets Operator (via Pod Identity)."
   value       = module.external_secrets_pod_identity.iam_role_arn
 }
+
+output "karpenter_interruption_queue" {
+  description = "SQS queue Karpenter watches for spot interruptions and rebalance recommendations."
+  value       = module.karpenter.queue_name
+}
+
+output "karpenter_node_role_name" {
+  description = "IAM role name for Karpenter-launched nodes (referenced by the EC2NodeClass)."
+  value       = module.karpenter.node_iam_role_name
+}
