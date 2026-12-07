@@ -15,7 +15,7 @@ spec:
     path: gitops
     directory:
       recurse: true
-      include: "{projects/*.yaml,apps/*.yaml}"
+      include: "{projects/*.yaml,repos/*.yaml,apps/*.yaml}"
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd

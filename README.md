@@ -2,7 +2,7 @@
 
 A production-style, GitOps-driven Kubernetes platform on **AWS EKS** (and later **Azure AKS**), built the way I'd build one at work: everything in code, everything reviewed, nothing clicked in a console.
 
-> Status: ✅ Phase 1 (foundations) · 🚧 Phase 2 (GitOps). See the [roadmap](#roadmap).
+> Status: ✅ Phase 1 (foundations) · ✅ Phase 2 (GitOps, Gateway API pending) · 🚧 Phase 3 (scaling & cost). See the [roadmap](#roadmap).
 
 ## Architecture
 
@@ -31,6 +31,7 @@ gitops/
   bootstrap/        # One-time Argo CD Helm install + values
   root.yaml         # App-of-apps: syncs projects/ and apps/
   projects/         # AppProjects (guard-rails: allowed sources and destinations)
+  repos/            # Argo CD repository registrations (e.g. OCI Helm registries)
   apps/             # One Argo CD Application per platform add-on
   manifests/        # Plain manifests synced by apps/ (e.g. ClusterSecretStore)
   examples/         # Usage examples, not synced
@@ -43,7 +44,7 @@ gitops/
 |---|---|---|
 | 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS, managed node group, IRSA / Pod Identity, Terraform CI | ✅ |
 | 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller ✅, External Secrets (AWS Secrets Manager) ✅, Gateway API | 🚧 |
-| 3. Scaling & cost | Karpenter (spot + on-demand), HPA, PodDisruptionBudgets, OpenCost | ⏳ |
+| 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, HPA, PodDisruptionBudgets, OpenCost | 🚧 |
 | 4. Observability | kube-prometheus-stack, Loki, Tempo, OpenTelemetry Collector, SLO dashboards | ⏳ |
 | 5. Security | Kyverno policies, Trivy Operator, Pod Security Standards, network policies | ⏳ |
 | 6. Multi-cloud | Same platform on AKS with Terraform; shared GitOps repo | ⏳ |

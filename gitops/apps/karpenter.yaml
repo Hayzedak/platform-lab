@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-8"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: public.ecr.aws/karpenter
+    chart: karpenter
+    targetRevision: 1.15.3
+    helm:
+      valuesObject:
+        serviceAccount:
+          name: karpenter
+        replicas: 2
+        # Karpenter must never run on nodes it manages, or it could remove its own node
+        nodeSelector:
+          platform-lab/pool: system
+        # Resolve DNS via the node so Karpenter works even before CoreDNS has capacity
+        dnsPolicy: Default
+        settings:
+          clusterName: platform-lab
+          # Default queue name from the Terraform karpenter module: Karpenter-<cluster>
+          interruptionQueue: Karpenter-platform-lab
+        controller:
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1Gi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
