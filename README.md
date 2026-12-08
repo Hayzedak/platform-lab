@@ -32,8 +32,9 @@ gitops/
   root.yaml         # App-of-apps: syncs projects/ and apps/
   projects/         # AppProjects (guard-rails: allowed sources and destinations)
   repos/            # Argo CD repository registrations (e.g. OCI Helm registries)
-  apps/             # One Argo CD Application per platform add-on
+  apps/             # One Argo CD Application per platform add-on or workload
   manifests/        # Plain manifests synced by apps/ (e.g. ClusterSecretStore)
+  workloads/        # Application manifests (demo-app: HPA, PDB, probes, spread)
   examples/         # Usage examples, not synced
 .github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan
 ```
@@ -44,7 +45,7 @@ gitops/
 |---|---|---|
 | 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS, managed node group, IRSA / Pod Identity, Terraform CI | ✅ |
 | 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller ✅, External Secrets (AWS Secrets Manager) ✅, Gateway API | 🚧 |
-| 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, HPA, PodDisruptionBudgets, OpenCost | 🚧 |
+| 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, metrics-server + HPA ✅, PodDisruptionBudgets ✅, OpenCost | 🚧 |
 | 4. Observability | kube-prometheus-stack, Loki, Tempo, OpenTelemetry Collector, SLO dashboards | ⏳ |
 | 5. Security | Kyverno policies, Trivy Operator, Pod Security Standards, network policies | ⏳ |
 | 6. Multi-cloud | Same platform on AKS with Terraform; shared GitOps repo | ⏳ |

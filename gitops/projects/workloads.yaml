@@ -1,0 +1,22 @@
+# Application teams' project: may deploy only from this repo, only into
+# namespaces prefixed "apps-", and may not create cluster-scoped resources.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: workloads
+  namespace: argocd
+spec:
+  description: Application workloads
+  sourceRepos:
+    - https://github.com/Hayzedak/platform-lab.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "apps-*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
