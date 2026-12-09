@@ -34,7 +34,7 @@ spec:
         prometheus:
           enabled: true
           servicemonitor:
-            enabled: false # turned on in Phase 4 once kube-prometheus-stack exists
+            enabled: true
   destination:
     server: https://kubernetes.default.svc
     namespace: cert-manager

@@ -27,6 +27,8 @@ spec:
           clusterName: platform-lab
           # Default queue name from the Terraform karpenter module: Karpenter-<cluster>
           interruptionQueue: Karpenter-platform-lab
+        serviceMonitor:
+          enabled: true
         controller:
           resources:
             requests: {cpu: 250m, memory: 512Mi}
