@@ -1,0 +1,19 @@
+# Grafana admin credentials come from AWS Secrets Manager, never from Git.
+#   aws secretsmanager create-secret --name platform-lab/grafana-admin \
+#     --secret-string "{\"admin-user\":\"admin\",\"admin-password\":\"$(openssl rand -base64 24)\"}"
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-admin
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+  target:
+    name: grafana-admin
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: platform-lab/grafana-admin

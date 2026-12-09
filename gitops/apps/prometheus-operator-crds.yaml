@@ -1,0 +1,23 @@
+# Monitoring CRDs (ServiceMonitor, PodMonitor, PrometheusRule, ...) installed first,
+# so every add-on can ship its own ServiceMonitor without ordering problems.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus-operator-crds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-12"
+spec:
+  project: platform
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus-operator-crds
+    targetRevision: 33.0.2 # prometheus-operator v0.95.2, matches kube-prometheus-stack 94.6.0
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: false # never delete CRDs (and with them every monitor) automatically
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

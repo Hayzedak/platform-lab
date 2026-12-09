@@ -1,0 +1,98 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 94.6.0
+    helm:
+      valuesObject:
+        # CRDs are owned by the prometheus-operator-crds app (wave -12)
+        crds:
+          enabled: false
+
+        # EKS runs the control plane; these endpoints aren't scrapeable from the cluster
+        kubeControllerManager: {enabled: false}
+        kubeScheduler: {enabled: false}
+        kubeEtcd: {enabled: false}
+        kubeProxy: {enabled: true}
+
+        prometheusOperator:
+          nodeSelector: {platform-lab/pool: system}
+
+        prometheus:
+          prometheusSpec:
+            # Pick up ServiceMonitors/PodMonitors/rules from every add-on and namespace,
+            # not only the ones labelled with this Helm release
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            probeSelectorNilUsesHelmValues: false
+            scrapeConfigSelectorNilUsesHelmValues: false
+            retention: 15d
+            retentionSize: 18GB # keep under the 20Gi volume so Prometheus never fills its disk
+            replicas: 1
+            nodeSelector: {platform-lab/pool: system}
+            resources:
+              requests: {cpu: 500m, memory: 2Gi}
+              limits: {memory: 4Gi}
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: gp3
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 20Gi
+
+        alertmanager:
+          alertmanagerSpec:
+            replicas: 2
+            nodeSelector: {platform-lab/pool: system}
+            storage:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: gp3
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 2Gi
+
+        grafana:
+          nodeSelector: {platform-lab/pool: system}
+          defaultDashboardsTimezone: utc
+          # Credentials from AWS Secrets Manager via External Secrets (monitoring-config app)
+          admin:
+            existingSecret: grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
+          persistence:
+            enabled: true
+            type: pvc
+            storageClassName: gp3
+            size: 5Gi
+          # Load dashboards from any ConfigMap labelled grafana_dashboard=1, in any namespace
+          sidecar:
+            dashboards:
+              searchNamespace: ALL
+
+        kube-state-metrics:
+          nodeSelector: {platform-lab/pool: system}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
