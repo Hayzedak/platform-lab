@@ -44,3 +44,14 @@ module "external_secrets_pod_identity" {
     }
   }
 }
+
+# EBS CSI driver: needed for PersistentVolumes (Prometheus, Alertmanager, Grafana).
+# The association itself is created by the EKS add-on (see main.tf).
+module "ebs_csi_pod_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "~> 2.12"
+
+  name = "${var.name}-ebs-csi"
+
+  attach_aws_ebs_csi_policy = true
+}
