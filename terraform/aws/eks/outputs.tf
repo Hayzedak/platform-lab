@@ -52,3 +52,8 @@ output "karpenter_node_role_name" {
   description = "IAM role name for Karpenter-launched nodes (referenced by the EC2NodeClass)."
   value       = module.karpenter.node_iam_role_name
 }
+
+output "loki_buckets" {
+  description = "S3 buckets used by Loki (chunks, ruler)."
+  value       = { for k, b in module.loki_bucket : k => b.s3_bucket_id }
+}

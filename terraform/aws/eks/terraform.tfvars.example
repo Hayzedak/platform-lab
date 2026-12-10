@@ -7,3 +7,5 @@ node_capacity_type  = "ON_DEMAND"
 single_nat_gateway  = true
 # Lock the API down to your own IP: curl -s ifconfig.me
 api_allowed_cidrs = ["203.0.113.10/32"]
+# Makes S3 bucket names globally unique; also update gitops/apps/loki.yaml if you change it
+bucket_suffix = "hayzedak"

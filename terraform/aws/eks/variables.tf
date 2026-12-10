@@ -61,3 +61,14 @@ variable "api_allowed_cidrs" {
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
+
+variable "bucket_suffix" {
+  description = "Suffix that makes S3 bucket names globally unique. Must match the bucket names in gitops/apps/loki.yaml."
+  type        = string
+  default     = "hayzedak"
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]{3,20}$", var.bucket_suffix))
+    error_message = "bucket_suffix must be 3-20 lowercase letters, digits or hyphens."
+  }
+}
