@@ -83,6 +83,14 @@ spec:
           sidecar:
             dashboards:
               searchNamespace: ALL
+          additionalDataSources:
+            - name: Loki
+              type: loki
+              uid: loki
+              access: proxy
+              url: http://loki-gateway.monitoring.svc
+              jsonData:
+                maxLines: 1000
 
         kube-state-metrics:
           nodeSelector: {platform-lab/pool: system}

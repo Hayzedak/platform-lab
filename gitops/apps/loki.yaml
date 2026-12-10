@@ -1,0 +1,94 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: loki
+    targetRevision: 7.7.0 # Loki 3.6
+    helm:
+      valuesObject:
+        # Simple scalable: separate write / read / backend targets, all stateless except
+        # the write WAL; chunks and indexes live in S3. Scales to ~TBs/day.
+        deploymentMode: SimpleScalable
+
+        # Credentials come from the Pod Identity association on this SA (terraform/aws/eks/logging.tf)
+        serviceAccount:
+          create: true
+          name: loki
+
+        loki:
+          auth_enabled: false # single tenant ("fake"); turn on for multi-tenancy
+          schemaConfig:
+            configs:
+              - from: "2026-01-01"
+                store: tsdb
+                object_store: s3
+                schema: v13
+                index:
+                  prefix: loki_index_
+                  period: 24h
+          storage:
+            type: s3
+            bucketNames:
+              # Must match `terraform output loki_buckets` (var.bucket_suffix)
+              chunks: platform-lab-loki-chunks-hayzedak
+              ruler: platform-lab-loki-ruler-hayzedak
+            s3:
+              region: eu-west-1
+          limits_config:
+            retention_period: 30d
+            ingestion_rate_mb: 10
+            ingestion_burst_size_mb: 20
+            max_query_series: 5000
+          compactor:
+            retention_enabled: true
+            delete_request_store: s3
+
+        write:
+          replicas: 3
+          persistence:
+            storageClass: gp3
+            size: 10Gi
+        read:
+          replicas: 2
+        backend:
+          replicas: 2
+          persistence:
+            storageClass: gp3
+            size: 10Gi
+
+        # Memcached caches: keep small for a lab (chart default for chunks is 8 GB)
+        chunksCache:
+          allocatedMemory: 1024
+        resultsCache:
+          allocatedMemory: 512
+
+        # Self-test components not needed here
+        lokiCanary:
+          enabled: false
+        test:
+          enabled: false
+        minio:
+          enabled: false
+
+        monitoring:
+          serviceMonitor:
+            enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
