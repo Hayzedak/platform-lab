@@ -57,3 +57,8 @@ output "loki_buckets" {
   description = "S3 buckets used by Loki (chunks, ruler)."
   value       = { for k, b in module.loki_bucket : k => b.s3_bucket_id }
 }
+
+output "tempo_bucket" {
+  description = "S3 bucket used by Tempo."
+  value       = module.tempo_bucket.s3_bucket_id
+}
