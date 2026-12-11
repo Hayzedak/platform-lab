@@ -37,6 +37,8 @@ spec:
             ruleSelectorNilUsesHelmValues: false
             probeSelectorNilUsesHelmValues: false
             scrapeConfigSelectorNilUsesHelmValues: false
+            # Lets Tempo's metrics generator push span metrics / service graphs
+            enableRemoteWriteReceiver: true
             retention: 15d
             retentionSize: 18GB # keep under the 20Gi volume so Prometheus never fills its disk
             replicas: 1
@@ -91,6 +93,36 @@ spec:
               url: http://loki-gateway.monitoring.svc
               jsonData:
                 maxLines: 1000
+                # Jump from a log line containing a trace ID straight to the trace
+                derivedFields:
+                  - name: TraceID
+                    matcherRegex: '(?:trace_?id|traceID)[=:\s"]+(\w+)'
+                    url: "$${__value.raw}"
+                    datasourceUid: tempo
+            - name: Tempo
+              type: tempo
+              uid: tempo
+              access: proxy
+              url: http://tempo.monitoring.svc:3200
+              jsonData:
+                # Trace -> the logs of the pod that produced the span, +/- 1 minute
+                tracesToLogsV2:
+                  datasourceUid: loki
+                  spanStartTimeShift: "-1m"
+                  spanEndTimeShift: "1m"
+                  filterByTraceID: true
+                  tags:
+                    - key: k8s.namespace.name
+                      value: namespace
+                    - key: k8s.pod.name
+                      value: pod
+                # Trace -> RED metrics produced by Tempo's metrics generator
+                tracesToMetrics:
+                  datasourceUid: prometheus
+                serviceMap:
+                  datasourceUid: prometheus
+                nodeGraph:
+                  enabled: true
 
         kube-state-metrics:
           nodeSelector: {platform-lab/pool: system}

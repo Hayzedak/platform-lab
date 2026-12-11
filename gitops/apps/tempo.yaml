@@ -1,0 +1,71 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tempo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: tempo
+    targetRevision: 1.24.4 # Tempo 2.9 (monolithic; switch to tempo-distributed at scale)
+    helm:
+      valuesObject:
+        # Credentials come from the Pod Identity association on this SA (terraform/aws/eks/tracing.tf)
+        serviceAccount:
+          create: true
+          name: tempo
+        nodeSelector:
+          platform-lab/pool: system
+        persistence:
+          enabled: true # WAL survives restarts; blocks go to S3
+          storageClassName: gp3
+          size: 10Gi
+        serviceMonitor:
+          enabled: true
+        tempo:
+          reportingEnabled: false
+          retention: 168h # 7 days, enforced by the compactor
+          storage:
+            trace:
+              backend: s3
+              s3:
+                bucket: platform-lab-tempo-traces-hayzedak # = terraform output tempo_bucket
+                endpoint: s3.eu-west-1.amazonaws.com
+                region: eu-west-1
+              wal:
+                path: /var/tempo/wal
+          # OTLP only; Jaeger/OpenCensus receivers are legacy
+          receivers:
+            otlp:
+              protocols:
+                grpc:
+                  endpoint: 0.0.0.0:4317
+                http:
+                  endpoint: 0.0.0.0:4318
+          # Service graph + RED metrics from spans, written into Prometheus
+          metricsGenerator:
+            enabled: true
+            remoteWriteUrl: http://kube-prometheus-stack-prometheus.monitoring.svc:9090/api/v1/write
+          overrides:
+            defaults:
+              metrics_generator:
+                processors:
+                  - service-graphs
+                  - span-metrics
+          resources:
+            requests: {cpu: 250m, memory: 1Gi}
+            limits: {memory: 2Gi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
