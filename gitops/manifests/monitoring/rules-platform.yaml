@@ -1,0 +1,102 @@
+# Alerts for the platform add-ons. Each alert says what is broken and links a runbook section.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-addons
+  namespace: monitoring
+spec:
+  groups:
+    - name: argocd
+      rules:
+        - alert: ArgoCDAppDegraded
+          expr: sum by (name, health_status) (argocd_app_info{health_status=~"Degraded|Missing"}) > 0
+          for: 10m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Argo CD app {{ $labels.name }} is {{ $labels.health_status }}"
+            description: >-
+              The app has been {{ $labels.health_status }} for 10 minutes. Check `kubectl -n argocd get
+              application {{ $labels.name }}` and the failing resources in the UI.
+        - alert: ArgoCDAppOutOfSync
+          expr: sum by (name) (argocd_app_info{sync_status="OutOfSync"}) > 0
+          for: 30m
+          labels:
+            severity: info
+            team: platform
+          annotations:
+            summary: "Argo CD app {{ $labels.name }} out of sync for 30m"
+            description: >-
+              Live state differs from Git and auto-sync hasn't fixed it. Usually a failed sync hook, a webhook
+              rejection or a field another controller mutates (add ignoreDifferences).
+
+    - name: karpenter
+      rules:
+        - alert: KarpenterCloudProviderErrors
+          expr: sum by (controller, method) (rate(karpenter_cloudprovider_errors_total[10m])) > 0.1
+          for: 15m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Karpenter is getting AWS API errors ({{ $labels.method }})"
+            description: >-
+              Sustained EC2/IAM API errors. Typical causes: missing IAM permission, EC2 quota, no capacity for the
+              allowed instance types. Check controller logs.
+        - alert: KarpenterNodePoolNearLimit
+          expr: |
+            max by (nodepool) (karpenter_nodepools_usage{resource_type="cpu"})
+              / max by (nodepool) (karpenter_nodepools_limit{resource_type="cpu"}) > 0.9
+          for: 15m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "NodePool {{ $labels.nodepool }} is above 90% of its CPU limit"
+            description: "Pods will go Pending once the limit is reached. Raise spec.limits or find what is scaling."
+        - alert: KarpenterSpotInterruptionsHigh
+          expr: sum(increase(karpenter_interruption_received_messages_total{message_type="spot_interrupted"}[1h])) > 10
+          labels:
+            severity: info
+            team: platform
+          annotations:
+            summary: "More than 10 spot interruptions in the last hour"
+            description: "Capacity in the chosen instance types/AZs is volatile. Widen instance diversity or shift more on-demand."
+
+    - name: cert-manager
+      rules:
+        - alert: CertificateExpiringSoon
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 24 * 3600
+          for: 1h
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in under 14 days"
+            description: >-
+              cert-manager normally renews 30 days before expiry, so renewal is failing. Check `kubectl describe
+              certificate` and the Issuer.
+        - alert: CertificateNotReady
+          expr: max by (namespace, name) (certmanager_certificate_ready_status{condition="False"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} is not Ready"
+            description: "Issuance or renewal is failing. Check the CertificateRequest and Order/Challenge resources."
+
+    - name: external-secrets
+      rules:
+        - alert: ExternalSecretSyncFailing
+          expr: max by (namespace, name) (externalsecret_status_condition{condition="Ready", status="False"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "ExternalSecret {{ $labels.namespace }}/{{ $labels.name }} is not syncing"
+            description: >-
+              The Kubernetes Secret is stale or missing. Usual causes: secret missing in AWS, IAM denied (outside
+              platform-lab/*), or a wrong key.

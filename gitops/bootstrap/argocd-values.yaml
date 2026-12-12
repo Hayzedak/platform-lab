@@ -19,6 +19,10 @@ configs:
       ignoreAggregatedRoles: true
 
 controller:
+  # Exposes argocd_app_info etc.; the ServiceMonitor lives in gitops/manifests/monitoring
+  # (it can't be created here: the CRD doesn't exist yet at bootstrap time)
+  metrics:
+    enabled: true
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { memory: 1Gi }
