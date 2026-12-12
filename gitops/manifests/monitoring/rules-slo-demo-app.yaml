@@ -1,0 +1,114 @@
+# Availability SLO for demo-app: 99.5% of requests succeed over 30 days.
+# Error budget = 0.5%. Alerts use the multi-window, multi-burn-rate method
+# from the Google SRE Workbook: page when the budget burns fast, ticket when slow.
+#
+# SLI source: span metrics produced by Tempo's metrics generator from
+# OpenTelemetry traces, so any OTel-instrumented service gets the same SLO
+# by changing the service label below.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-demo-app-availability
+  namespace: monitoring
+  labels:
+    slo: demo-app-availability
+spec:
+  groups:
+    - name: slo:demo-app:recording
+      interval: 30s
+      rules:
+        # Error ratio of SERVER spans over several windows
+        - record: slo:sli_error:ratio_rate5m
+          expr: |
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER", status_code="STATUS_CODE_ERROR"}[5m]))
+            /
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER"}[5m]))
+          labels: {slo: demo-app-availability}
+        - record: slo:sli_error:ratio_rate30m
+          expr: |
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER",
+                status_code="STATUS_CODE_ERROR"}[30m]))
+            /
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER"}[30m]))
+          labels: {slo: demo-app-availability}
+        - record: slo:sli_error:ratio_rate1h
+          expr: |
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER", status_code="STATUS_CODE_ERROR"}[1h]))
+            /
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER"}[1h]))
+          labels: {slo: demo-app-availability}
+        - record: slo:sli_error:ratio_rate6h
+          expr: |
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER", status_code="STATUS_CODE_ERROR"}[6h]))
+            /
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER"}[6h]))
+          labels: {slo: demo-app-availability}
+        - record: slo:sli_error:ratio_rate3d
+          expr: |
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER", status_code="STATUS_CODE_ERROR"}[3d]))
+            /
+            sum(rate(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER"}[3d]))
+          labels: {slo: demo-app-availability}
+        - record: slo:objective:ratio
+          expr: vector(0.995)
+          labels: {slo: demo-app-availability}
+        # Share of the 30-day error budget still left (1 = untouched, <0 = blown)
+        - record: slo:error_budget:remaining_ratio
+          expr: |
+            1 - (
+              (
+                sum(increase(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER",
+                    status_code="STATUS_CODE_ERROR"}[30d]))
+                /
+                sum(increase(traces_spanmetrics_calls_total{service="demo-app", span_kind="SPAN_KIND_SERVER"}[30d]))
+              )
+              / (1 - 0.995)
+            )
+          labels: {slo: demo-app-availability}
+
+    - name: slo:demo-app:alerts
+      rules:
+        # 2% of the 30d budget in 1h (burn rate 14.4): page
+        - alert: DemoAppErrorBudgetBurnFast
+          expr: |
+            slo:sli_error:ratio_rate1h{slo="demo-app-availability"} > (14.4 * 0.005)
+            and
+            slo:sli_error:ratio_rate5m{slo="demo-app-availability"} > (14.4 * 0.005)
+          for: 2m
+          labels:
+            severity: critical
+            team: apps
+            slo: demo-app-availability
+          annotations:
+            summary: "demo-app is burning its error budget 14x too fast"
+            description: >-
+              At this rate the whole 30-day budget is gone in about 2 days. Error ratio (1h): {{ $value |
+              humanizePercentage }}.
+        # 5% of the budget in 6h (burn rate 6): page
+        - alert: DemoAppErrorBudgetBurnMedium
+          expr: |
+            slo:sli_error:ratio_rate6h{slo="demo-app-availability"} > (6 * 0.005)
+            and
+            slo:sli_error:ratio_rate30m{slo="demo-app-availability"} > (6 * 0.005)
+          for: 15m
+          labels:
+            severity: critical
+            team: apps
+            slo: demo-app-availability
+          annotations:
+            summary: "demo-app is burning its error budget 6x too fast"
+            description: "At this rate the 30-day budget is gone in about 5 days. Error ratio (6h): {{ $value | humanizePercentage }}."
+        # 10% of the budget in 3d (burn rate 1): ticket
+        - alert: DemoAppErrorBudgetBurnSlow
+          expr: |
+            slo:sli_error:ratio_rate3d{slo="demo-app-availability"} > (1 * 0.005)
+            and
+            slo:sli_error:ratio_rate6h{slo="demo-app-availability"} > (1 * 0.005)
+          for: 1h
+          labels:
+            severity: warning
+            team: apps
+            slo: demo-app-availability
+          annotations:
+            summary: "demo-app is slowly eating its error budget"
+            description: "Errors are above the SLO rate over 3 days. Not urgent; plan a fix this sprint."
