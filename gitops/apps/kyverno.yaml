@@ -1,0 +1,67 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: argocd
+  annotations:
+    # Before every other add-on, so the policy engine sees (and reports on) everything that follows.
+    # After prometheus-operator-crds (-12) because the chart creates ServiceMonitors.
+    argocd.argoproj.io/sync-wave: "-11"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://kyverno.github.io/kyverno/
+    chart: kyverno
+    targetRevision: 3.9.2 # Kyverno v1.19.2
+    helm:
+      valuesObject:
+        admissionController:
+          # 3 replicas: the webhook sits in the API server's write path
+          replicas: 3
+          podDisruptionBudget:
+            enabled: true
+            minAvailable: 2
+          nodeSelector:
+            platform-lab/pool: system
+          serviceMonitor:
+            enabled: true
+        backgroundController:
+          replicas: 2
+          nodeSelector:
+            platform-lab/pool: system
+          serviceMonitor:
+            enabled: true
+        cleanupController:
+          replicas: 2
+          nodeSelector:
+            platform-lab/pool: system
+          serviceMonitor:
+            enabled: true
+        reportsController:
+          replicas: 2
+          nodeSelector:
+            platform-lab/pool: system
+          serviceMonitor:
+            enabled: true
+        config:
+          webhooks:
+            # Never put the webhook in front of the components that must keep running
+            # if Kyverno is down (otherwise a broken Kyverno can block its own recovery).
+            namespaceSelector:
+              matchExpressions:
+                - key: kubernetes.io/metadata.name
+                  operator: NotIn
+                  values: [kube-system, kyverno, argocd]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Kyverno's CRDs are larger than the 256 KiB client-side apply annotation limit
+      - ServerSideApply=true

@@ -1,0 +1,54 @@
+# Unit tests for the policies in gitops/manifests/policies, run in CI with `kyverno test tests/policies`.
+# A policy change that stops catching the bad Deployment (or starts flagging the good one) fails the build.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: baseline-policies
+policies:
+  - ../../gitops/manifests/policies/disallow-latest-tag.yaml
+  - ../../gitops/manifests/policies/require-requests-limits.yaml
+  - ../../gitops/manifests/policies/require-run-as-non-root.yaml
+  - ../../gitops/manifests/policies/restrict-image-registries.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    resources: [good]
+    kind: Deployment
+    result: pass
+  - policy: disallow-latest-tag
+    isValidatingPolicy: true
+    resources: [bad]
+    kind: Deployment
+    result: fail
+  - policy: require-requests-limits
+    isValidatingPolicy: true
+    resources: [good]
+    kind: Deployment
+    result: pass
+  - policy: require-requests-limits
+    isValidatingPolicy: true
+    resources: [bad]
+    kind: Deployment
+    result: fail
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    resources: [good]
+    kind: Deployment
+    result: pass
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    resources: [bad]
+    kind: Deployment
+    result: fail
+  - policy: restrict-image-registries
+    isValidatingPolicy: true
+    resources: [good]
+    kind: Deployment
+    result: pass
+  - policy: restrict-image-registries
+    isValidatingPolicy: true
+    resources: [bad]
+    kind: Deployment
+    result: fail

@@ -1,0 +1,27 @@
+# Fixtures for the Kyverno CLI tests: one compliant and one non-compliant Deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: good, namespace: demo-app}
+spec:
+  selector: {matchLabels: {app: good}}
+  template:
+    metadata: {labels: {app: good}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: app
+          image: registry.k8s.io/e2e-test-images/agnhost:2.55
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 128Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: bad, namespace: demo-app}
+spec:
+  selector: {matchLabels: {app: bad}}
+  template:
+    metadata: {labels: {app: bad}}
+    spec:
+      containers:
+        - name: app
+          image: nginx
+          securityContext: {runAsNonRoot: false}

@@ -1,0 +1,44 @@
+# Images may only come from registries we trust (and that aren't rate-limited
+# like anonymous Docker Hub pulls). Private ECR in any account/region is allowed.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/category: supply-chain
+spec:
+  # Audit first: violations land in PolicyReports, nothing is blocked.
+  # Flip to [Deny] once the reports for every namespace are clean.
+  validationActions: [Audit]
+  # Write the same rule for Deployments, StatefulSets, etc., so violations
+  # are reported on the owner the team edits, not only on the Pod.
+  autogen:
+    podControllers:
+      controllers: [deployments, statefulsets, daemonsets, jobs, cronjobs]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kyverno, argocd]
+  variables:
+    - name: containers
+      expression: object.spec.containers + object.spec.?initContainers.orValue([])
+    - name: allowed
+      expression: >-
+        ['registry.k8s.io/', 'public.ecr.aws/', 'ghcr.io/', 'quay.io/', 'mirror.gcr.io/']
+    - name: untrusted
+      expression: >-
+        variables.containers.map(c, c.image).filter(i,
+          !variables.allowed.exists(r, i.startsWith(r)) &&
+          !i.matches('^[0-9]{12}[.]dkr[.]ecr[.][a-z0-9-]+[.]amazonaws[.]com/'))
+  validations:
+    - expression: >-
+        size(variables.untrusted) == 0
+      messageExpression: >-
+        'Images from untrusted registries: ' + variables.untrusted.join(', ')
