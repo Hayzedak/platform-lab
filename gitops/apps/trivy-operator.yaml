@@ -1,0 +1,43 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trivy-operator
+  namespace: argocd
+  annotations:
+    # After kube-prometheus-stack (-5): ships a ServiceMonitor
+    argocd.argoproj.io/sync-wave: "-3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://aquasecurity.github.io/helm-charts/
+    chart: trivy-operator
+    targetRevision: 0.39.0 # Trivy Operator v0.37.0
+    helm:
+      valuesObject:
+        nodeSelector:
+          platform-lab/pool: system
+        operator:
+          # Limit parallel scan Jobs so a fresh cluster isn't flooded with scanners
+          scanJobsConcurrentLimit: 3
+          # Only scan the ReplicaSet that is live, not every old revision
+          vulnerabilityScannerScanOnlyCurrentRevisions: true
+          # Drop and re-scan reports daily so new CVEs against old images are caught
+          scannerReportTTL: "24h"
+        trivy:
+          # Report what can be fixed; unfixed CVEs are noise for an app team
+          ignoreUnfixed: true
+          severity: MEDIUM,HIGH,CRITICAL
+        serviceMonitor:
+          enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: trivy-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

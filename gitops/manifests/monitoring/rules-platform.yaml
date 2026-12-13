@@ -100,3 +100,29 @@ spec:
             description: >-
               The Kubernetes Secret is stale or missing. Usual causes: secret missing in AWS, IAM denied (outside
               platform-lab/*), or a wrong key.
+
+    - name: security
+      rules:
+        - alert: CriticalImageVulnerabilities
+          expr: sum by (namespace, resource_kind, resource_name) (trivy_image_vulnerabilities{severity="Critical"}) > 0
+          for: 1h
+          labels:
+            severity: warning
+            team: apps
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.resource_name }} runs images with fixable critical CVEs"
+            description: >-
+              Trivy Operator found {{ $value }} critical vulnerabilities that have a fix. Rebuild or bump the
+              image; see `kubectl -n {{ $labels.namespace }} get vulnerabilityreports`.
+        - alert: KyvernoPolicyViolations
+          expr: >-
+            sum by (policy_name, resource_namespace) (increase(kyverno_policy_results_total{rule_result="fail"}[1h])) > 0
+          for: 1h
+          labels:
+            severity: info
+            team: platform
+          annotations:
+            summary: "Policy {{ $labels.policy_name }} is failing in {{ $labels.resource_namespace }}"
+            description: >-
+              Audit-mode violations. They must be fixed (or given a PolicyException) before the policy
+              moves to Deny. See `kubectl -n {{ $labels.resource_namespace }} get policyreports`.
