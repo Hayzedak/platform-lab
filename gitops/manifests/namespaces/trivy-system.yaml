@@ -1,0 +1,15 @@
+# privileged: the node-collector scan Job mounts host paths to run CIS node checks.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: trivy-system
+  annotations:
+    # Removing this file (or the app) must never delete the namespace and its workloads
+    argocd.argoproj.io/sync-options: Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+    # Report what would break under 'restricted' without blocking anything
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+    platform-lab/tier: platform

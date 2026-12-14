@@ -78,6 +78,11 @@ module "eks" {
     kube-proxy = {}
     vpc-cni = {
       before_compute = true
+      # Turns on the VPC CNI network policy agent (eBPF). Without it the API server
+      # accepts NetworkPolicy objects but nothing enforces them.
+      configuration_values = jsonencode({
+        enableNetworkPolicy = "true"
+      })
     }
     aws-ebs-csi-driver = {
       pod_identity_association = [{
