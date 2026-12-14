@@ -1,7 +1,7 @@
 # Fixtures for the Kyverno CLI tests: one compliant and one non-compliant Deployment.
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: good, namespace: demo-app}
+metadata: {name: good, namespace: apps-demo}
 spec:
   selector: {matchLabels: {app: good}}
   template:
@@ -15,7 +15,7 @@ spec:
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: bad, namespace: demo-app}
+metadata: {name: bad, namespace: apps-demo}
 spec:
   selector: {matchLabels: {app: bad}}
   template:
@@ -25,3 +25,35 @@ spec:
         - name: app
           image: nginx
           securityContext: {runAsNonRoot: false}
+---
+# Platform namespace: latest tag is only audited here, not denied
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: bad-platform, namespace: cert-manager}
+spec:
+  selector: {matchLabels: {app: bad-platform}}
+  template:
+    metadata: {labels: {app: bad-platform}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: app
+          image: quay.io/jetstack/cert-manager-controller:latest
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 64Mi}}
+---
+# Runs as root, but covered by the alloy-run-as-root PolicyException
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: alloy
+  namespace: monitoring
+  labels: {app.kubernetes.io/name: alloy}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: alloy}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: alloy}}
+    spec:
+      containers:
+        - name: alloy
+          image: docker.io/grafana/alloy:v1.12.0
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}

@@ -47,7 +47,7 @@ gitops/
 | 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller ✅, External Secrets (AWS Secrets Manager) ✅, Gateway API | 🚧 |
 | 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, metrics-server + HPA ✅, PodDisruptionBudgets ✅, OpenCost | 🚧 |
 | 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅ | ✅ |
-| 5. Security | Kyverno policies (Audit, CLI-tested in CI), Trivy Operator, Pod Security Standards, network policies | 🚧 |
+| 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | ✅ |
 | 6. Multi-cloud | Same platform on AKS with Terraform; shared GitOps repo | ⏳ |
 | 7. Reliability | Chaos experiments (Chaos Mesh), runbooks, game days | ⏳ |
 

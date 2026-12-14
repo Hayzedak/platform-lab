@@ -1,0 +1,21 @@
+# Alloy tails /var/log/pods on every node, and those files are only readable by
+# root. Exempt exactly that DaemonSet (and its pods) from require-run-as-non-root,
+# instead of weakening the policy or excluding the whole monitoring namespace.
+# Exceptions are only honoured in the kyverno namespace (see apps/kyverno.yaml).
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: alloy-run-as-root
+  namespace: kyverno
+  annotations:
+    platform-lab/owner: platform
+    platform-lab/reason: "Log collection needs root to read /var/log/pods"
+spec:
+  policyRefs:
+    - name: require-run-as-non-root
+      kind: ValidatingPolicy
+  matchConditions:
+    - name: is-alloy
+      expression: >-
+        object.metadata.namespace == 'monitoring' &&
+        object.metadata.?labels[?'app.kubernetes.io/name'].orValue('') == 'alloy'

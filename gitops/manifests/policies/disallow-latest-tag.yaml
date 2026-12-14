@@ -26,6 +26,10 @@ spec:
         - key: kubernetes.io/metadata.name
           operator: NotIn
           values: [kube-system, kyverno, argocd]
+        # Workload namespaces get the Deny version (disallow-latest-tag-workloads)
+        - key: platform-lab/tier
+          operator: NotIn
+          values: [workloads]
   variables:
     - name: containers
       expression: object.spec.containers + object.spec.?initContainers.orValue([])

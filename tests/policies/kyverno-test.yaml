@@ -1,30 +1,49 @@
 # Unit tests for the policies in gitops/manifests/policies, run in CI with `kyverno test tests/policies`.
-# A policy change that stops catching the bad Deployment (or starts flagging the good one) fails the build.
+# A policy change that stops catching a bad workload (or starts flagging a good one) fails the build.
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:
   name: baseline-policies
 policies:
   - ../../gitops/manifests/policies/disallow-latest-tag.yaml
+  - ../../gitops/manifests/policies/disallow-latest-tag-workloads.yaml
   - ../../gitops/manifests/policies/require-requests-limits.yaml
   - ../../gitops/manifests/policies/require-run-as-non-root.yaml
   - ../../gitops/manifests/policies/restrict-image-registries.yaml
+exceptions:
+  - ../../gitops/manifests/policies/exception-alloy-run-as-root.yaml
 resources:
   - resources.yaml
+variables: values.yaml
 results:
   - policy: disallow-latest-tag
     isValidatingPolicy: true
-    resources: [good]
+    resources: [bad-platform]
     kind: Deployment
-    result: pass
+    result: fail
   - policy: disallow-latest-tag
     isValidatingPolicy: true
+    resources: [alloy]
+    kind: DaemonSet
+    result: pass
+  - policy: disallow-latest-tag-workloads
+    isValidatingPolicy: true
+    resources: [good]
+    kind: Deployment
+    result: pass
+  - policy: disallow-latest-tag-workloads
+    isValidatingPolicy: true
     resources: [bad]
     kind: Deployment
     result: fail
   - policy: require-requests-limits
     isValidatingPolicy: true
     resources: [good]
+    kind: Deployment
+    result: pass
+  - policy: require-requests-limits
+    isValidatingPolicy: true
+    resources: [bad-platform]
     kind: Deployment
     result: pass
   - policy: require-requests-limits
@@ -39,9 +58,20 @@ results:
     result: pass
   - policy: require-run-as-non-root
     isValidatingPolicy: true
+    resources: [bad-platform]
+    kind: Deployment
+    result: pass
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
     resources: [bad]
     kind: Deployment
     result: fail
+  # Root, but exempted by the alloy-run-as-root PolicyException
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    resources: [alloy]
+    kind: DaemonSet
+    result: skip
   - policy: restrict-image-registries
     isValidatingPolicy: true
     resources: [good]
@@ -49,6 +79,16 @@ results:
     result: pass
   - policy: restrict-image-registries
     isValidatingPolicy: true
+    resources: [bad-platform]
+    kind: Deployment
+    result: pass
+  - policy: restrict-image-registries
+    isValidatingPolicy: true
     resources: [bad]
     kind: Deployment
+    result: fail
+  - policy: restrict-image-registries
+    isValidatingPolicy: true
+    resources: [alloy]
+    kind: DaemonSet
     result: fail

@@ -45,6 +45,12 @@ spec:
             platform-lab/pool: system
           serviceMonitor:
             enabled: true
+        features:
+          policyExceptions:
+            enabled: true
+            # Exceptions only count if they live in the kyverno namespace, which only the
+            # platform team can write to. Otherwise any team could exempt itself.
+            namespace: kyverno
         config:
           webhooks:
             # Never put the webhook in front of the components that must keep running

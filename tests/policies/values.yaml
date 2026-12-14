@@ -1,0 +1,12 @@
+# Namespace labels the policies select on (normally set by Argo CD / the namespaces app)
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata:
+  name: values
+namespaceSelector:
+  - name: apps-demo
+    labels: {kubernetes.io/metadata.name: apps-demo, platform-lab/tier: workloads}
+  - name: cert-manager
+    labels: {kubernetes.io/metadata.name: cert-manager, platform-lab/tier: platform}
+  - name: monitoring
+    labels: {kubernetes.io/metadata.name: monitoring, platform-lab/tier: platform}
