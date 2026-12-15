@@ -16,6 +16,9 @@ spec:
     - group: ""
       kind: Namespace
   namespaceResourceBlacklist:
+    # Gateways (= load balancers) are platform-owned; teams attach HTTPRoutes to the shared one
+    - group: gateway.networking.k8s.io
+      kind: Gateway
     - group: ""
       kind: ResourceQuota
     - group: ""

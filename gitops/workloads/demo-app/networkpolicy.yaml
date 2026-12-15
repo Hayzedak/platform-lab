@@ -48,8 +48,8 @@ spec:
               kubernetes.io/metadata.name: monitoring
       ports:
         - {protocol: TCP, port: 8080}
-    # The ALB (target-type ip) connects straight to pod IPs from inside the VPC.
-    # Must match var.vpc_cidr in terraform/aws/eks.
+    # The shared Gateway's ALB (target-type ip, see gitops/manifests/gateway) connects
+    # straight to pod IPs from its ENIs inside the VPC. Must match var.vpc_cidr in terraform/aws/eks.
     - from:
         - ipBlock:
             cidr: 10.0.0.0/16

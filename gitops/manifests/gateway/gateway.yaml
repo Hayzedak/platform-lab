@@ -1,0 +1,61 @@
+# Shared, platform-owned Gateway = one ALB for all app teams.
+# Platform team owns the listener, TLS and AWS settings; app teams only attach
+# HTTPRoutes from their own namespace (role split that Ingress never had).
+# HTTPS: see gitops/examples/gateway-https.yaml (needs an ACM certificate).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: gateway-system
+spec:
+  gatewayClassName: alb
+  infrastructure:
+    parametersRef:
+      group: gateway.k8s.aws
+      kind: LoadBalancerConfiguration
+      name: public
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+        # Only workload namespaces may attach routes to the public ALB
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              platform-lab/tier: workloads
+---
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: public
+  namespace: gateway-system
+spec:
+  loadBalancerName: platform-lab-public
+  scheme: internet-facing
+  ipAddressType: ipv4
+  defaultTargetGroupConfiguration:
+    name: gateway-defaults
+---
+# Defaults for every target group behind this Gateway. A Service can override
+# fields with its own TargetGroupConfiguration.
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: gateway-defaults
+  namespace: gateway-system
+spec:
+  defaultConfiguration:
+    # Register pod IPs directly (no NodePort hop); matches the demo-app NetworkPolicy
+    # rule that allows the VPC CIDR, where the ALB's ENIs live.
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: /healthz
+      healthCheckInterval: 10
+    targetGroupAttributes:
+      # Shorter than the default 300s; pods have a 10s preStop sleep to drain
+      - key: deregistration_delay.timeout_seconds
+        value: "30"

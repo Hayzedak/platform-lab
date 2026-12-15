@@ -1,0 +1,46 @@
+# Not synced by Argo CD: how to add HTTPS to the shared Gateway once you own a domain.
+# 1. Request a certificate in ACM (same region as the cluster) and validate it via DNS:
+#      aws acm request-certificate --domain-name '*.example.com' --validation-method DNS
+# 2. Put the ARN below, add the https listener to gitops/manifests/gateway/gateway.yaml,
+#    and point the app's HTTPRoute at sectionName: https.
+# ALB Gateways take the certificate from LoadBalancerConfiguration, not from
+# listener.tls.certificateRefs (ACM keys never leave AWS, so there is no Secret).
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: public
+  namespace: gateway-system
+spec:
+  loadBalancerName: platform-lab-public
+  scheme: internet-facing
+  ipAddressType: ipv4
+  defaultTargetGroupConfiguration:
+    name: gateway-defaults
+  listenerConfigurations:
+    - protocolPort: HTTPS:443
+      defaultCertificate: arn:aws:acm:eu-west-1:111122223333:certificate/00000000-0000-0000-0000-000000000000
+      sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+---
+# Listener to add to the Gateway's spec.listeners:
+#   - name: https
+#     protocol: HTTPS
+#     port: 443
+#     hostname: "*.example.com"
+#     allowedRoutes: { same as the http listener }
+#
+# Redirect plain HTTP to HTTPS for every host (platform-owned route):
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-to-https
+  namespace: gateway-system
+spec:
+  parentRefs:
+    - name: public
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

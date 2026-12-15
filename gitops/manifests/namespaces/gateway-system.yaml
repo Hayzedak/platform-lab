@@ -1,0 +1,14 @@
+# Holds the shared Gateway and its AWS config only, no pods, so restricted costs nothing.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway-system
+  annotations:
+    # Removing this file (or the app) must never delete the namespace and its workloads
+    argocd.argoproj.io/sync-options: Delete=false
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+    platform-lab/tier: platform

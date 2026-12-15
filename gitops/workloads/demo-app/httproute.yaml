@@ -1,0 +1,19 @@
+# The app team's half of Gateway API: attach to the shared platform Gateway.
+# Allowed because apps-demo carries platform-lab/tier=workloads.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-app
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: demo-app
+          port: 80
