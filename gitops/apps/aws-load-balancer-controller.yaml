@@ -34,6 +34,14 @@ spec:
           platform-lab/pool: system
         # Use IP targets so traffic goes straight to pods (needed for Fargate/Karpenter, faster failover)
         defaultTargetType: ip
+        controllerConfig:
+          featureGates:
+            # Gateway API (L7, ALB): GatewayClass controllerName gateway.k8s.aws/alb.
+            # Needs the Gateway API CRDs (apps/gateway-api-crds.yaml) before the controller starts.
+            ALBGatewayAPI: true
+            # No L4 Gateways or ListenerSets in this lab: don't run controllers we don't use
+            NLBGatewayAPI: false
+            GatewayListenerSet: false
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system
