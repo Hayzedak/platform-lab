@@ -1,0 +1,56 @@
+# Cost per namespace from OpenCost's price metrics, joined with what each container
+# is allocated (max of request and usage). Pre-computed so dashboards and
+# alerts are cheap and all agree.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cost-allocation
+  namespace: monitoring
+spec:
+  groups:
+    - name: cost:recording
+      interval: 5m
+      rules:
+        # $/hour of the CPU allocated to each namespace
+        - record: namespace:cost_cpu_hourly:sum
+          expr: |
+            sum by (namespace) (
+              sum by (namespace, node) (container_cpu_allocation)
+              * on (node) group_left ()
+              max by (node) (node_cpu_hourly_cost)
+            )
+        # $/hour of the memory allocated to each namespace (prices are per GiB-hour)
+        - record: namespace:cost_memory_hourly:sum
+          expr: |
+            sum by (namespace) (
+              sum by (namespace, node) (container_memory_allocation_bytes) / 1024 ^ 3
+              * on (node) group_left ()
+              max by (node) (node_ram_hourly_cost)
+            )
+        - record: namespace:cost_hourly:sum
+          expr: namespace:cost_cpu_hourly:sum + on (namespace) namespace:cost_memory_hourly:sum
+        # 730 = average hours in a month
+        - record: namespace:cost_monthly_estimate:sum
+          expr: namespace:cost_hourly:sum * 730
+        # What the nodes cost, allocated or not
+        - record: cluster:cost_hourly:sum
+          expr: sum(max by (node) (node_total_hourly_cost))
+        # Share of node spend no workload has claimed: the target for right-sizing
+        # and Karpenter consolidation
+        - record: cluster:cost_idle:ratio
+          expr: |
+            clamp_min(1 - sum(namespace:cost_hourly:sum) / cluster:cost_hourly:sum, 0)
+
+    - name: cost:alerts
+      rules:
+        - alert: ClusterIdleCostHigh
+          expr: cluster:cost_idle:ratio > 0.5
+          for: 6h
+          labels:
+            severity: info
+            team: platform
+          annotations:
+            summary: "Over half of node spend is idle ({{ $value | humanizePercentage }})"
+            description: >-
+              Nodes are paid for but not allocated to any workload. Check requests vs usage,
+              Karpenter consolidation (disruption budgets, do-not-disrupt pods) and the system pool size.

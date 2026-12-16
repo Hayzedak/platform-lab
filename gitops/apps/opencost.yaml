@@ -1,0 +1,72 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opencost
+  namespace: argocd
+  annotations:
+    # After kube-prometheus-stack (-5): reads its Prometheus and ships a ServiceMonitor
+    argocd.argoproj.io/sync-wave: "-3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  # Multi-source: the upstream chart plus our own NetworkPolicies for the namespace
+  sources:
+    - repoURL: https://opencost.github.io/opencost-helm-chart
+      chart: opencost
+      targetRevision: 2.5.36 # OpenCost v1.121.5
+      helm:
+        valuesObject:
+          clusterName: platform-lab
+          serviceAccount:
+            create: true
+            # Must match the Pod Identity association in terraform/aws/eks/cost.tf
+            name: opencost
+          podSecurityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          opencost:
+            exporter:
+              defaultClusterId: platform-lab
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1000
+                capabilities:
+                  drop: ["ALL"]
+            # Reuse the cluster Prometheus: OpenCost joins its own price metrics with
+            # kube-state-metrics, cAdvisor and node-exporter data that is already there.
+            prometheus:
+              internal:
+                enabled: true
+                serviceName: kube-prometheus-stack-prometheus
+                namespaceName: monitoring
+                port: 9090
+            metrics:
+              serviceMonitor:
+                enabled: true
+            # Cost is read in Grafana (recording rules + dashboard) and via the API;
+            # no separate UI to expose and secure.
+            ui:
+              enabled: false
+            # Spot data feed (real spot prices): see gitops/examples/opencost-spot-feed-values.yaml
+            nodeSelector:
+              platform-lab/pool: system
+    - repoURL: https://github.com/Hayzedak/platform-lab.git
+      targetRevision: main
+      path: gitops/manifests/opencost
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opencost
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,18 @@
+# Not synced by Argo CD: merge into the opencost Helm values in gitops/apps/opencost.yaml
+# after `terraform apply -var enable_spot_data_feed=true`. Fill the values from
+# `terraform output spot_feed`. OpenCost then prices spot nodes from the hourly
+# spot data feed (what you actually paid) instead of on-demand-based estimates.
+# IAM: Pod Identity role "platform-lab-opencost" (terraform/aws/eks/cost.tf), read-only on the bucket.
+opencost:
+  customPricing:
+    enabled: true
+    provider: aws
+    costModel:
+      description: AWS pricing with the EC2 spot data feed
+      awsSpotDataBucket: platform-lab-spot-feed-hayzedak
+      awsSpotDataRegion: eu-west-1
+      awsSpotDataPrefix: spot-feed
+      projectID: "111122223333" # AWS account ID
+      # How OpenCost recognises spot nodes: the label Karpenter puts on them
+      spotLabel: karpenter.sh/capacity-type
+      spotLabelValue: spot
