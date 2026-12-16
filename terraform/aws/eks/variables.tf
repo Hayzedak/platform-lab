@@ -72,3 +72,9 @@ variable "bucket_suffix" {
     error_message = "bucket_suffix must be 3-20 lowercase letters, digits or hyphens."
   }
 }
+
+variable "enable_spot_data_feed" {
+  description = "Create the EC2 spot data feed bucket and an OpenCost Pod Identity role, so OpenCost prices spot nodes from real billing data instead of estimates."
+  type        = bool
+  default     = false
+}

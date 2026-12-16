@@ -62,3 +62,13 @@ output "tempo_bucket" {
   description = "S3 bucket used by Tempo."
   value       = module.tempo_bucket.s3_bucket_id
 }
+
+output "spot_feed" {
+  description = "Values for gitops/examples/opencost-spot-feed-values.yaml (null unless enable_spot_data_feed = true)."
+  value = var.enable_spot_data_feed ? {
+    bucket     = module.spot_feed_bucket.s3_bucket_id
+    region     = var.region
+    prefix     = "spot-feed"
+    account_id = data.aws_caller_identity.current.account_id
+  } : null
+}
