@@ -1,0 +1,29 @@
+output "resource_group" {
+  description = "Resource group of the cluster."
+  value       = azurerm_resource_group.this.name
+}
+
+output "cluster_name" {
+  description = "AKS cluster name."
+  value       = azurerm_kubernetes_cluster.this.name
+}
+
+output "oidc_issuer_url" {
+  description = "OIDC issuer for workload identity federation."
+  value       = azurerm_kubernetes_cluster.this.oidc_issuer_url
+}
+
+output "configure_kubectl" {
+  description = "Get credentials (Entra ID login via kubelogin; no local admin account)."
+  value       = "az aks get-credentials -g ${azurerm_resource_group.this.name} -n ${azurerm_kubernetes_cluster.this.name} && kubelogin convert-kubeconfig -l azurecli"
+}
+
+output "key_vault_uri" {
+  description = "Key Vault URI for the External Secrets ClusterSecretStore (vaultUrl)."
+  value       = azurerm_key_vault.this.vault_uri
+}
+
+output "external_secrets_client_id" {
+  description = "Annotate the external-secrets ServiceAccount with azure.workload.identity/client-id = this."
+  value       = azurerm_user_assigned_identity.external_secrets.client_id
+}

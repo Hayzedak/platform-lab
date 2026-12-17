@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [terraform/aws/eks]
+        stack: [terraform/aws/eks, terraform/azure/aks]
     defaults:
       run:
         working-directory: ${{ matrix.stack }}
@@ -43,6 +43,10 @@ jobs:
       - uses: terraform-linters/setup-tflint@v4
 
       - name: tflint
+        # Each stack has its own .tflint.hcl (aws or azurerm ruleset); the token
+        # avoids GitHub API rate limits when --init downloads the plugin.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init
           tflint --format compact
