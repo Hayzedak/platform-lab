@@ -24,7 +24,7 @@ flowchart LR
   az --> az_vnet
   gh -->|desired state| argo[ArgoCD]
   argo -->|sync| eks
-  argo -.->|Phase 6| aks
+  argo -->|ApplicationSets · cloud=azure| aks
   eks --> obs[Prometheus · Grafana · Loki · Tempo]
   eks --> pol[Kyverno · Trivy Operator]
 ```
@@ -37,12 +37,13 @@ terraform/
   azure/aks/        # VNet + AKS (CNI Overlay, Cilium, Entra RBAC, workload identity), Key Vault
 gitops/
   bootstrap/        # One-time Argo CD Helm install + values
-  root.yaml         # App-of-apps: syncs projects/ and apps/
+  root.yaml         # App-of-apps: syncs projects/, apps/ and clusters/*/appsets/
   projects/         # AppProjects (guard-rails: allowed sources and destinations)
   repos/            # Argo CD repository registrations (e.g. OCI Helm registries)
   apps/             # One Argo CD Application per platform add-on or workload
   manifests/        # Plain manifests synced by apps/ (e.g. ClusterSecretStore)
   workloads/        # Application manifests (demo-app: HPA, PDB, probes, spread)
+  clusters/aks/     # ApplicationSets (cluster generator, cloud=azure), AKS values + manifests
   examples/         # Usage examples, not synced
 .github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan
 ```
@@ -56,7 +57,7 @@ gitops/
 | 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, metrics-server + HPA ✅, PodDisruptionBudgets ✅, OpenCost with cost-per-namespace rules and dashboard ✅ | ✅ |
 | 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅ | ✅ |
 | 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | ✅ |
-| 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, shared GitOps repo with a per-cluster overlay | 🚧 |
+| 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, hub-and-spoke Argo CD with ApplicationSets for AKS ✅, Loki/Tempo on Azure Blob and a Gateway on AKS | 🚧 |
 | 7. Reliability | Chaos experiments (Chaos Mesh), runbooks, game days | ⏳ |
 
 ## Getting started
@@ -95,3 +96,23 @@ kubectl get nodes -L platform-lab/pool
 ```
 
 The Free tier control plane costs nothing; you pay for the nodes (2 system + 1 user by default).
+
+#### Hand AKS to GitOps (hub and spoke)
+
+Argo CD stays on EKS and deploys to AKS as a remote cluster. EKS keeps its own
+Applications in `gitops/apps/`; any cluster registered with the label `cloud=azure`
+gets the add-ons from `gitops/clusters/aks/appsets/` (cert-manager, External Secrets
+with Key Vault, Kyverno + policies, kube-prometheus-stack, Trivy Operator, OpenCost,
+demo-app). Chart versions must match the EKS apps; CI enforces it.
+
+```bash
+# 1. Put the Terraform outputs into Git
+terraform -chdir=terraform/azure/aks output -raw external_secrets_client_id  # -> clusters/aks/values/external-secrets.yaml
+terraform -chdir=terraform/azure/aks output -raw key_vault_uri               # -> clusters/aks/manifests/cluster-secret-store.yaml
+
+# 2. Register the cluster in the EKS-hosted Argo CD (see gitops/examples/aks-cluster-secret.yaml)
+argocd cluster add aks-platform-lab --name aks-platform-lab --label cloud=azure
+
+# 3. Watch the ApplicationSets generate aks-platform-lab-* apps
+argocd app list -l cloud=azure
+```

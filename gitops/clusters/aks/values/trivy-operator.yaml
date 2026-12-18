@@ -1,0 +1,17 @@
+# AKS overrides for Trivy Operator: the EKS values plus a CriticalAddonsOnly toleration.
+nodeSelector:
+  platform-lab/pool: system
+tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+operator:
+  # Limit parallel scan Jobs so a fresh cluster isn't flooded with scanners
+  scanJobsConcurrentLimit: 3
+  # Only scan the ReplicaSet that is live, not every old revision
+  vulnerabilityScannerScanOnlyCurrentRevisions: true
+  # Drop and re-scan reports daily so new CVEs against old images are caught
+  scannerReportTTL: "24h"
+trivy:
+  # Report what can be fixed; unfixed CVEs are noise for an app team
+  ignoreUnfixed: true
+  severity: MEDIUM,HIGH,CRITICAL
+serviceMonitor:
+  enabled: true

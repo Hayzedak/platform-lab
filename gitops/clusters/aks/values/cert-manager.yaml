@@ -1,0 +1,24 @@
+# AKS overrides for cert-manager (same chart version as gitops/apps/cert-manager.yaml).
+# The AKS system pool is tainted CriticalAddonsOnly, so platform add-ons that run
+# there need a toleration on top of the nodeSelector.
+crds:
+  enabled: true
+  keep: true
+replicaCount: 2
+podDisruptionBudget:
+  enabled: true
+nodeSelector: {platform-lab/pool: system}
+tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+webhook:
+  replicaCount: 2
+  nodeSelector: {platform-lab/pool: system}
+  tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+cainjector:
+  nodeSelector: {platform-lab/pool: system}
+  tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+startupapicheck:
+  tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+prometheus:
+  enabled: true
+  servicemonitor:
+    enabled: true

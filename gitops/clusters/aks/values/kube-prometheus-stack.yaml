@@ -1,0 +1,81 @@
+# AKS overrides for kube-prometheus-stack. Leaner than EKS for now: no Slack routing
+# (default Alertmanager config) and no Loki/Tempo datasources until those run on
+# Azure Blob (follow-up).
+crds:
+  enabled: false  # owned by the prometheus-operator-crds app
+
+# Managed control plane: not scrapeable. Cilium replaces kube-proxy, so nothing to scrape there either.
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+
+prometheusOperator:
+  nodeSelector: {platform-lab/pool: system}
+  tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+  admissionWebhooks:
+    patch:
+      tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    retention: 15d
+    retentionSize: 18GB
+    nodeSelector: {platform-lab/pool: system}
+    tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+    resources:
+      requests: {cpu: 500m, memory: 2Gi}
+      limits: {memory: 4Gi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: premium-zrs
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 2
+    nodeSelector: {platform-lab/pool: system}
+    tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: premium-zrs
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 2Gi
+
+grafana:
+  nodeSelector: {platform-lab/pool: system}
+  tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+  defaultDashboardsTimezone: utc
+  # From Azure Key Vault via External Secrets (gitops/clusters/aks/manifests/grafana-admin.yaml)
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  persistence:
+    enabled: true
+    type: pvc
+    storageClassName: premium-zrs
+    size: 5Gi
+  sidecar:
+    dashboards:
+      searchNamespace: ALL
+
+kube-state-metrics:
+  nodeSelector: {platform-lab/pool: system}
+  tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+
+# node-exporter is a DaemonSet: it must run on every node, tainted or not
+prometheus-node-exporter:
+  tolerations: [{operator: Exists}]

@@ -1,0 +1,44 @@
+# AKS overrides for OpenCost. Azure list prices come from the public Retail Prices API
+# (no credentials). Spot/negotiated prices need the Azure billing export (follow-up).
+clusterName: aks-platform-lab
+serviceAccount:
+  create: true
+  name: opencost
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+opencost:
+  exporter:
+    defaultClusterId: aks-platform-lab
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 1000
+      capabilities:
+        drop: ["ALL"]
+  # Reuse the cluster Prometheus: OpenCost joins its own price metrics with
+  # kube-state-metrics, cAdvisor and node-exporter data that is already there.
+  prometheus:
+    internal:
+      enabled: true
+      serviceName: kube-prometheus-stack-prometheus
+      namespaceName: monitoring
+      port: 9090
+  metrics:
+    serviceMonitor:
+      enabled: true
+  # Cost is read in Grafana (recording rules + dashboard) and via the API;
+  # no separate UI to expose and secure.
+  ui:
+    enabled: false
+  nodeSelector:
+    platform-lab/pool: system
+  tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]

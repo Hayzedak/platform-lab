@@ -1,0 +1,16 @@
+# Default StorageClass for AKS: zone-redundant Premium SSD. ZRS disks replicate
+# across three zones, so a pod can reschedule into another zone and still attach
+# its volume (LRS disks, like EBS volumes, are pinned to one zone).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: premium-zrs
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: disk.csi.azure.com
+parameters:
+  skuName: Premium_ZRS
+  cachingMode: ReadOnly
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Delete
