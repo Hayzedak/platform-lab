@@ -1,0 +1,27 @@
+# Guard-rails for the platform add-ons Argo CD (running on EKS) deploys to remote
+# AKS clusters. Destinations are matched by registered cluster name, so only
+# clusters registered as aks-* can receive these apps.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-aks
+  namespace: argocd
+spec:
+  description: Platform add-ons on AKS clusters managed from the EKS hub
+  sourceRepos:
+    - https://github.com/Hayzedak/platform-lab.git
+    - https://github.com/kubernetes-sigs/gateway-api.git
+    - https://charts.jetstack.io
+    - https://charts.external-secrets.io
+    - https://prometheus-community.github.io/helm-charts
+    - https://kyverno.github.io/kyverno/
+    - https://aquasecurity.github.io/helm-charts/
+    - https://opencost.github.io/opencost-helm-chart
+  destinations:
+    - name: "aks-*"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  orphanedResources:
+    warn: true

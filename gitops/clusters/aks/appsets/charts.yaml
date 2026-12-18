@@ -1,0 +1,104 @@
+# Helm add-ons for every cluster registered in Argo CD with the label cloud=azure.
+# Hub-and-spoke: Argo CD runs on EKS and pushes to AKS, so one Git repo and one UI
+# manage both clouds. EKS keeps its own Applications in gitops/apps/ (unchanged).
+#
+# Chart versions must equal the ones in gitops/apps/<app>.yaml; CI checks this
+# (.github/scripts/check-chart-versions.py), so both clouds upgrade together.
+# Per-cloud values live in gitops/clusters/aks/values/<app>.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: aks-charts
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  cloud: azure
+          - list:
+              elements:
+                - app: prometheus-operator-crds
+                  repoURL: https://prometheus-community.github.io/helm-charts
+                  chart: prometheus-operator-crds
+                  version: 33.0.2
+                  namespace: monitoring
+                - app: cert-manager
+                  repoURL: https://charts.jetstack.io
+                  chart: cert-manager
+                  version: v1.21.3
+                  namespace: cert-manager
+                - app: external-secrets
+                  repoURL: https://charts.external-secrets.io
+                  chart: external-secrets
+                  version: 2.15.0
+                  namespace: external-secrets
+                - app: kyverno
+                  repoURL: https://kyverno.github.io/kyverno/
+                  chart: kyverno
+                  version: 3.9.2
+                  namespace: kyverno
+                - app: kube-prometheus-stack
+                  repoURL: https://prometheus-community.github.io/helm-charts
+                  chart: kube-prometheus-stack
+                  version: 94.6.0
+                  namespace: monitoring
+                - app: trivy-operator
+                  repoURL: https://aquasecurity.github.io/helm-charts/
+                  chart: trivy-operator
+                  version: 0.39.0
+                  namespace: trivy-system
+                - app: opencost
+                  repoURL: https://opencost.github.io/opencost-helm-chart
+                  chart: opencost
+                  version: 2.5.36
+                  namespace: opencost
+  syncPolicy:
+    # Deleting the ApplicationSet (or a cluster) must not uninstall add-ons and CRDs
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: "{{ .name }}-{{ .app }}"
+      labels:
+        cloud: azure
+        platform-lab/app: "{{ .app }}"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: platform-aks
+      sources:
+        - repoURL: "{{ .repoURL }}"
+          chart: "{{ .chart }}"
+          targetRevision: "{{ .version }}"
+          helm:
+            # Same release name as on EKS, so Service names match (e.g. kube-prometheus-stack-prometheus)
+            releaseName: "{{ .app }}"
+            valueFiles:
+              - "$values/gitops/clusters/aks/values/{{ .app }}.yaml"
+            ignoreMissingValueFiles: true
+        - repoURL: https://github.com/Hayzedak/platform-lab.git
+          targetRevision: main
+          ref: values
+      destination:
+        name: "{{ .name }}"
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          # Sync waves don't order separate Applications from an ApplicationSet:
+          # apps that need another app's CRDs skip the dry run and retry until they exist.
+          - SkipDryRunOnMissingResource=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 10m

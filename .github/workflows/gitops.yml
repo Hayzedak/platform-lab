@@ -3,9 +3,9 @@ name: gitops
 on:
   push:
     branches: [main]
-    paths: ["gitops/**", "tests/policies/**", ".yamllint.yaml", ".github/workflows/gitops.yml"]
+    paths: ["gitops/**", "tests/policies/**", ".yamllint.yaml", ".github/workflows/gitops.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["gitops/**", "tests/policies/**", ".yamllint.yaml", ".github/workflows/gitops.yml"]
+    paths: ["gitops/**", "tests/policies/**", ".yamllint.yaml", ".github/workflows/gitops.yml", ".github/scripts/**"]
   workflow_dispatch:
 
 permissions:
@@ -37,10 +37,13 @@ jobs:
       - name: kubeconform (with CRD schemas for Argo CD)
         run: |
           # Helm values files are not Kubernetes objects
-          find gitops -name '*.yaml' ! -name '*values*.yaml' -print0 \
+          find gitops -name '*.yaml' ! -name '*values*.yaml' ! -path '*/values/*' -print0 \
             | xargs -0 kubeconform -strict -summary \
                 -schema-location default \
                 -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+      - name: Chart versions match across clouds
+        run: python3 .github/scripts/check-chart-versions.py
 
       - name: shellcheck
         run: shellcheck gitops/bootstrap/*.sh

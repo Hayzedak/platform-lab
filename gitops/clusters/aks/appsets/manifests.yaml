@@ -1,0 +1,86 @@
+# Plain-manifest apps for AKS clusters (cloud=azure). Shared directories are reused
+# as-is; AKS-only resources (Key Vault store, Azure Disk class) live in
+# gitops/clusters/aks/manifests.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: aks-manifests
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  cloud: azure
+          - list:
+              elements:
+                # Namespaces + Pod Security labels (same as EKS)
+                - app: namespaces
+                  repoURL: https://github.com/Hayzedak/platform-lab.git
+                  revision: main
+                  path: gitops/manifests/namespaces
+                  namespace: default
+                # HTTPRoute CRDs for demo-app (no Gateway controller on AKS yet)
+                - app: gateway-api-crds
+                  repoURL: https://github.com/kubernetes-sigs/gateway-api.git
+                  revision: v1.6.3
+                  path: config/crd/standard
+                  namespace: default
+                - app: kyverno-policies
+                  repoURL: https://github.com/Hayzedak/platform-lab.git
+                  revision: main
+                  path: gitops/manifests/policies
+                  namespace: kyverno
+                - app: opencost-netpol
+                  repoURL: https://github.com/Hayzedak/platform-lab.git
+                  revision: main
+                  path: gitops/manifests/opencost
+                  namespace: opencost
+                # Key Vault ClusterSecretStore, Grafana secret, premium-zrs StorageClass
+                - app: aks-config
+                  repoURL: https://github.com/Hayzedak/platform-lab.git
+                  revision: main
+                  path: gitops/clusters/aks/manifests
+                  namespace: default
+                - app: demo-app
+                  repoURL: https://github.com/Hayzedak/platform-lab.git
+                  revision: main
+                  path: gitops/workloads/demo-app
+                  namespace: apps-demo
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: "{{ .name }}-{{ .app }}"
+      labels:
+        cloud: azure
+        platform-lab/app: "{{ .app }}"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: platform-aks
+      source:
+        repoURL: "{{ .repoURL }}"
+        targetRevision: "{{ .revision }}"
+        path: "{{ .path }}"
+      destination:
+        name: "{{ .name }}"
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - SkipDryRunOnMissingResource=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 10m
