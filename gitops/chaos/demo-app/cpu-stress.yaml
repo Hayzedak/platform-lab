@@ -1,0 +1,18 @@
+# Hypothesis: CPU saturation on all demo-app pods makes the HPA scale out (target
+# 60% of the CPU request) and Karpenter add a node if needed, with no availability impact.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: demo-app-cpu-stress
+  namespace: apps-demo
+spec:
+  mode: all
+  selector:
+    namespaces: [apps-demo]
+    labelSelectors:
+      app.kubernetes.io/name: demo-app
+  stressors:
+    cpu:
+      workers: 1
+      load: 90
+  duration: 10m

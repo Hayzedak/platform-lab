@@ -18,6 +18,7 @@ concurrency:
 env:
   KUBECONFORM_VERSION: v0.8.0
   KYVERNO_VERSION: v1.19.2
+  CHAOS_MESH_VERSION: v2.8.10
 
 jobs:
   lint:
@@ -37,10 +38,23 @@ jobs:
       - name: kubeconform (with CRD schemas for Argo CD)
         run: |
           # Helm values files are not Kubernetes objects
-          find gitops -name '*.yaml' ! -name '*values*.yaml' ! -path '*/values/*' -print0 \
+          find gitops -name '*.yaml' ! -name '*values*.yaml' ! -path '*/values/*' ! -path 'gitops/chaos/*' -print0 \
             | xargs -0 kubeconform -strict -summary \
                 -schema-location default \
                 -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+      - name: kubeconform (Chaos Mesh experiments, schemas from the pinned CRDs)
+        # The CRDs catalog has no Chaos Mesh schemas, so build them from the same
+        # release the chart installs. Experiments are not synced by Argo CD.
+        run: |
+          mkdir -p /tmp/chaos-schemas && cd /tmp/chaos-schemas
+          curl -sSLf "https://raw.githubusercontent.com/chaos-mesh/chaos-mesh/${CHAOS_MESH_VERSION}/manifests/crd.yaml" -o crd.yaml
+          curl -sSLf "https://raw.githubusercontent.com/yannh/kubeconform/${KUBECONFORM_VERSION}/scripts/openapi2jsonschema.py" -o o2j.py
+          FILENAME_FORMAT='{kind}_{version}' python3 o2j.py crd.yaml > /dev/null
+          cd "$GITHUB_WORKSPACE"
+          kubeconform -strict -summary \
+            -schema-location '/tmp/chaos-schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            gitops/chaos/
 
       - name: Chart versions match across clouds
         run: python3 .github/scripts/check-chart-versions.py

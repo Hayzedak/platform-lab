@@ -1,0 +1,18 @@
+# Hypothesis: killing one demo-app pod causes no failed requests. The PDB keeps
+# replicas up, the readiness probe and preStop hook drain traffic, and the
+# ReplicaSet replaces the pod within seconds.
+# Run:   kubectl create -f gitops/chaos/demo-app/pod-kill.yaml
+# Stop:  kubectl -n apps-demo delete podchaos demo-app-pod-kill
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: demo-app-pod-kill
+  namespace: apps-demo
+spec:
+  action: pod-kill
+  mode: one
+  gracePeriod: 0  # worst case: no graceful shutdown
+  selector:
+    namespaces: [apps-demo]
+    labelSelectors:
+      app.kubernetes.io/name: demo-app

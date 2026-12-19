@@ -1,0 +1,22 @@
+# Hypothesis: +200ms latency on half the pods keeps p99 under the SLO and
+# doesn't trip the fast-burn alert (latency is not an error for this SLO, so
+# watch the latency panels and the HPA instead).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: demo-app-latency
+  namespace: apps-demo
+spec:
+  action: delay
+  mode: fixed-percent
+  value: "50"
+  selector:
+    namespaces: [apps-demo]
+    labelSelectors:
+      app.kubernetes.io/name: demo-app
+  delay:
+    latency: 200ms
+    jitter: 50ms
+    correlation: "25"
+  direction: to
+  duration: 5m

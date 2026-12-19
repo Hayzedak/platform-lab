@@ -2,7 +2,7 @@
 
 A production-style, GitOps-driven Kubernetes platform on **AWS EKS** and **Azure AKS**, built the way I'd build one at work: everything in code, everything reviewed, nothing clicked in a console.
 
-> Status: ✅ Phase 1 (foundations) · ✅ Phase 2 (GitOps + Gateway API) · ✅ Phase 3 (scaling & cost) · ✅ Phase 4 (observability) · ✅ Phase 5 (security) · 🚧 Phase 6 (AKS). See the [roadmap](#roadmap).
+> Status: ✅ Phase 1 (foundations) · ✅ Phase 2 (GitOps + Gateway API) · ✅ Phase 3 (scaling & cost) · ✅ Phase 4 (observability) · ✅ Phase 5 (security) · 🚧 Phase 6 (AKS) · 🚧 Phase 7 (reliability). See the [roadmap](#roadmap).
 
 ## Architecture
 
@@ -44,6 +44,8 @@ gitops/
   manifests/        # Plain manifests synced by apps/ (e.g. ClusterSecretStore)
   workloads/        # Application manifests (demo-app: HPA, PDB, probes, spread)
   clusters/aks/     # ApplicationSets (cluster generator, cloud=azure), AKS values + manifests
+  chaos/            # Chaos Mesh experiments + SLO-guarded game day workflow (run on demand, not synced)
+docs/runbooks/      # One runbook per alert family
   examples/         # Usage examples, not synced
 .github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan
 ```
@@ -58,7 +60,7 @@ gitops/
 | 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅ | ✅ |
 | 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | ✅ |
 | 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, hub-and-spoke Argo CD with ApplicationSets for AKS ✅, Loki/Tempo on Azure Blob and a Gateway on AKS | 🚧 |
-| 7. Reliability | Chaos experiments (Chaos Mesh), runbooks, game days | ⏳ |
+| 7. Reliability | Chaos Mesh (namespace opt-in, security mode) ✅, experiments as code + SLO-guarded workflow ✅, runbooks for every alert ✅, game day | 🚧 |
 
 ## Getting started
 
