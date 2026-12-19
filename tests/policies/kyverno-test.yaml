@@ -12,6 +12,7 @@ policies:
   - ../../gitops/manifests/policies/restrict-image-registries.yaml
 exceptions:
   - ../../gitops/manifests/policies/exception-alloy-run-as-root.yaml
+  - ../../gitops/manifests/policies/exception-chaos-daemon-root.yaml
 resources:
   - resources.yaml
 variables: values.yaml
@@ -92,3 +93,14 @@ results:
     resources: [alloy]
     kind: DaemonSet
     result: fail
+  # Root and privileged, but exempted by the chaos-daemon-run-as-root PolicyException
+  - policy: require-run-as-non-root
+    isValidatingPolicy: true
+    resources: [chaos-daemon]
+    kind: DaemonSet
+    result: skip
+  - policy: restrict-image-registries
+    isValidatingPolicy: true
+    resources: [chaos-daemon]
+    kind: DaemonSet
+    result: pass

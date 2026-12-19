@@ -57,3 +57,21 @@ spec:
         - name: alloy
           image: docker.io/grafana/alloy:v1.12.0
           resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}
+---
+# Privileged and root, but covered by the chaos-daemon-run-as-root PolicyException
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: chaos-daemon
+  namespace: chaos-mesh
+  labels: {app.kubernetes.io/component: chaos-daemon}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/component: chaos-daemon}}
+  template:
+    metadata: {labels: {app.kubernetes.io/component: chaos-daemon}}
+    spec:
+      containers:
+        - name: chaos-daemon
+          image: ghcr.io/chaos-mesh/chaos-daemon:v2.8.10
+          securityContext: {privileged: true}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 256Mi}}

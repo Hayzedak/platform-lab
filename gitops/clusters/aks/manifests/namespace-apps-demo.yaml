@@ -6,6 +6,7 @@ metadata:
   name: apps-demo
   annotations:
     argocd.argoproj.io/sync-options: Delete=false
+    chaos-mesh.org/inject: enabled
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest

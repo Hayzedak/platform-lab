@@ -1,0 +1,33 @@
+# Who may run chaos against demo-app: members of this Role, in this namespace only.
+# The Chaos Mesh dashboard runs in security mode, so people log in with a token for
+# this ServiceAccount (kubectl -n apps-demo create token chaos-runner) and get
+# exactly these permissions.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chaos-runner
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: chaos-runner
+rules:
+  - apiGroups: ["chaos-mesh.org"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: chaos-runner
+subjects:
+  - kind: ServiceAccount
+    name: chaos-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: chaos-runner

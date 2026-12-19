@@ -1,0 +1,71 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chaos-mesh
+  namespace: argocd
+  annotations:
+    # Late: nothing depends on it, and it should only ever see a fully built platform
+    argocd.argoproj.io/sync-wave: "-2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://charts.chaos-mesh.org
+    chart: chaos-mesh
+    targetRevision: 2.8.10
+    helm:
+      valuesObject:
+        images:
+          # Pull straight from GHCR (the default cr.chaos-mesh.dev is a proxy of it);
+          # also what the Kyverno restrict-image-registries policy allows.
+          registry: ghcr.io
+          tag: v2.8.10
+        controllerManager:
+          replicaCount: 2
+          # Blast-radius guard: chaos can only target pods in namespaces annotated
+          # chaos-mesh.org/inject=enabled (only apps-demo today).
+          enableFilterNamespace: true
+          nodeSelector:
+            platform-lab/pool: system
+          resources:
+            requests: {cpu: 25m, memory: 256Mi}
+            limits: {memory: 512Mi}
+        chaosDaemon:
+          # EKS AL2023 nodes run containerd, not Docker
+          runtime: containerd
+          socketPath: /run/containerd/containerd.sock
+          # The privileged daemon only runs where app workloads run (Karpenter
+          # nodes), never on the system node group with Argo CD and the controllers.
+          nodeSelector:
+            platform-lab/pool: workloads
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {memory: 256Mi}
+        dashboard:
+          create: true
+          # Users log in with their own ServiceAccount token, so Kubernetes RBAC decides
+          # what each person may run (see gitops/workloads/demo-app/chaos-rbac.yaml)
+          securityMode: true
+          # Not exposed: kubectl -n chaos-mesh port-forward svc/chaos-dashboard 2333
+          service:
+            type: ClusterIP
+          nodeSelector:
+            platform-lab/pool: system
+          resources:
+            requests: {cpu: 25m, memory: 128Mi}
+            limits: {memory: 256Mi}
+        # DNSChaos isn't used; one privileged component less
+        dnsServer:
+          create: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: chaos-mesh
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Chaos Mesh CRDs are large (Workflow embeds every chaos type)
+      - ServerSideApply=true

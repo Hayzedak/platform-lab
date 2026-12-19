@@ -10,3 +10,5 @@ namespaceSelector:
     labels: {kubernetes.io/metadata.name: cert-manager, platform-lab/tier: platform}
   - name: monitoring
     labels: {kubernetes.io/metadata.name: monitoring, platform-lab/tier: platform}
+  - name: chaos-mesh
+    labels: {kubernetes.io/metadata.name: chaos-mesh, platform-lab/tier: platform}

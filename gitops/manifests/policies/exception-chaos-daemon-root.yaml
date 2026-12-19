@@ -1,0 +1,20 @@
+# chaos-daemon must run as root (privileged, enters other pods' namespaces to
+# inject network/CPU/IO faults). Exempt only that DaemonSet from
+# require-run-as-non-root, the same way as Alloy.
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: chaos-daemon-run-as-root
+  namespace: kyverno
+  annotations:
+    platform-lab/owner: platform
+    platform-lab/reason: "Fault injection needs root and privileged mode"
+spec:
+  policyRefs:
+    - name: require-run-as-non-root
+      kind: ValidatingPolicy
+  matchConditions:
+    - name: is-chaos-daemon
+      expression: >-
+        object.metadata.namespace == 'chaos-mesh' &&
+        object.metadata.?labels[?'app.kubernetes.io/component'].orValue('') == 'chaos-daemon'

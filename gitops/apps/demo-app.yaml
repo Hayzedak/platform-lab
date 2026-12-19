@@ -21,6 +21,9 @@ spec:
     syncOptions:
       - CreateNamespace=true
     managedNamespaceMetadata:
+      annotations:
+        # Opt in to Chaos Mesh (controller runs with enableFilterNamespace)
+        chaos-mesh.org/inject: enabled
       labels:
         # Pod Security Admission: reject privileged / root / hostPath pods
         pod-security.kubernetes.io/enforce: restricted
