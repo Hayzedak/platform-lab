@@ -28,6 +28,11 @@ output "private_subnets" {
   value       = module.vpc.private_subnets
 }
 
+output "public_subnet_cidrs" {
+  description = "Public subnet CIDRs (ALB ENIs). The demo-app NetworkPolicy allows ingress from exactly these."
+  value       = module.vpc.public_subnets_cidr_blocks
+}
+
 output "configure_kubectl" {
   description = "Command to point kubectl at the cluster."
   value       = "aws eks update-kubeconfig --name ${module.eks.cluster_name} --region ${var.region}"

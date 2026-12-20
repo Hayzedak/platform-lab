@@ -49,10 +49,19 @@ spec:
       ports:
         - {protocol: TCP, port: 8080}
     # The shared Gateway's ALB (target-type ip, see gitops/manifests/gateway) connects
-    # straight to pod IPs from its ENIs inside the VPC. Must match var.vpc_cidr in terraform/aws/eks.
+    # straight to pod IPs from its ENIs, which live in the public subnets only.
+    # Not the whole VPC CIDR: with the VPC CNI every pod also has a VPC IP, so a
+    # VPC-wide ipBlock would let any pod in the cluster in.
+    # Must match `terraform output public_subnet_cidrs` (terraform/aws/eks).
+    # On AKS these ranges don't exist (nodes are 10.20.0.0/16, pods 192.168.0.0/16),
+    # so the rule matches nothing there; AKS ingress gets its own rule with its Gateway.
     - from:
         - ipBlock:
-            cidr: 10.0.0.0/16
+            cidr: 10.0.48.0/24
+        - ipBlock:
+            cidr: 10.0.49.0/24
+        - ipBlock:
+            cidr: 10.0.50.0/24
       ports:
         - {protocol: TCP, port: 8080}
 ---
