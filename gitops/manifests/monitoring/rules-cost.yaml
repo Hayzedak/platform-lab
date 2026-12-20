@@ -50,6 +50,7 @@ spec:
             severity: info
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/cost.md#clusteridlecosthigh"
             summary: "Over half of node spend is idle ({{ $value | humanizePercentage }})"
             description: >-
               Nodes are paid for but not allocated to any workload. Check requests vs usage,

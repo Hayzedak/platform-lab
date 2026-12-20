@@ -15,6 +15,7 @@ spec:
             severity: warning
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/argocd.md#argocdappdegraded"
             summary: "Argo CD app {{ $labels.name }} is {{ $labels.health_status }}"
             description: >-
               The app has been {{ $labels.health_status }} for 10 minutes. Check `kubectl -n argocd get
@@ -26,6 +27,7 @@ spec:
             severity: info
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/argocd.md#argocdappoutofsync"
             summary: "Argo CD app {{ $labels.name }} out of sync for 30m"
             description: >-
               Live state differs from Git and auto-sync hasn't fixed it. Usually a failed sync hook, a webhook
@@ -40,6 +42,7 @@ spec:
             severity: warning
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/karpenter.md#karpentercloudprovidererrors"
             summary: "Karpenter is getting AWS API errors ({{ $labels.method }})"
             description: >-
               Sustained EC2/IAM API errors. Typical causes: missing IAM permission, EC2 quota, no capacity for the
@@ -53,6 +56,7 @@ spec:
             severity: warning
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/karpenter.md#karpenternodepoolnearlimit"
             summary: "NodePool {{ $labels.nodepool }} is above 90% of its CPU limit"
             description: "Pods will go Pending once the limit is reached. Raise spec.limits or find what is scaling."
         - alert: KarpenterSpotInterruptionsHigh
@@ -61,6 +65,7 @@ spec:
             severity: info
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/karpenter.md#karpenterspotinterruptionshigh"
             summary: "More than 10 spot interruptions in the last hour"
             description: "Capacity in the chosen instance types/AZs is volatile. Widen instance diversity or shift more on-demand."
 
@@ -73,6 +78,7 @@ spec:
             severity: warning
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/cert-manager.md#certificateexpiringsoon"
             summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expires in under 14 days"
             description: >-
               cert-manager normally renews 30 days before expiry, so renewal is failing. Check `kubectl describe
@@ -84,6 +90,7 @@ spec:
             severity: warning
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/cert-manager.md#certificatenotready"
             summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} is not Ready"
             description: "Issuance or renewal is failing. Check the CertificateRequest and Order/Challenge resources."
 
@@ -96,6 +103,7 @@ spec:
             severity: warning
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/external-secrets.md#externalsecretsyncfailing"
             summary: "ExternalSecret {{ $labels.namespace }}/{{ $labels.name }} is not syncing"
             description: >-
               The Kubernetes Secret is stale or missing. Usual causes: secret missing in AWS, IAM denied (outside
@@ -110,6 +118,7 @@ spec:
             severity: warning
             team: apps
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/security.md#criticalimagevulnerabilities"
             summary: "{{ $labels.namespace }}/{{ $labels.resource_name }} runs images with fixable critical CVEs"
             description: >-
               Trivy Operator found {{ $value }} critical vulnerabilities that have a fix. Rebuild or bump the
@@ -122,6 +131,7 @@ spec:
             severity: info
             team: platform
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/security.md#kyvernopolicyviolations"
             summary: "Policy {{ $labels.policy_name }} is failing in {{ $labels.resource_namespace }}"
             description: >-
               Audit-mode violations. They must be fixed (or given a PolicyException) before the policy

@@ -80,6 +80,7 @@ spec:
             team: apps
             slo: demo-app-availability
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/slo-burn-rate.md#fast-and-medium-burn-page"
             summary: "demo-app is burning its error budget 14x too fast"
             description: >-
               At this rate the whole 30-day budget is gone in about 2 days. Error ratio (1h): {{ $value |
@@ -96,6 +97,7 @@ spec:
             team: apps
             slo: demo-app-availability
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/slo-burn-rate.md#fast-and-medium-burn-page"
             summary: "demo-app is burning its error budget 6x too fast"
             description: "At this rate the 30-day budget is gone in about 5 days. Error ratio (6h): {{ $value | humanizePercentage }}."
         # 10% of the budget in 3d (burn rate 1): ticket
@@ -110,5 +112,6 @@ spec:
             team: apps
             slo: demo-app-availability
           annotations:
+            runbook_url: "https://github.com/Hayzedak/platform-lab/blob/main/docs/runbooks/slo-burn-rate.md#slow-burn"
             summary: "demo-app is slowly eating its error budget"
             description: "Errors are above the SLO rate over 3 days. Not urgent; plan a fix this sprint."
