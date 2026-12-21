@@ -28,4 +28,24 @@ for appset_file in sorted(root.glob("clusters/*/appsets/*.yaml")):
                     errors += 1
                 else:
                     print(f"ok  {el['app']:<26} {el['version']}")
+
+# Values that must be identical on both clouds (no cloud-specific settings in them).
+# Key path inside the EKS valuesObject == key path inside the AKS values file.
+SAME_ON_BOTH = {
+    "alloy": ("alloy", "configMap", "content"),  # the log + trace pipeline
+}
+for app_name, path in SAME_ON_BOTH.items():
+    eks = yaml.safe_load((root / "apps" / f"{app_name}.yaml").read_text())
+    eks = eks["spec"]["source"]["helm"]["valuesObject"]
+    for values_file in sorted(root.glob(f"clusters/*/values/{app_name}.yaml")):
+        other = yaml.safe_load(values_file.read_text())
+        a, b = eks, other
+        for key in path:
+            a, b = a[key], b[key]
+        if a != b:
+            print(f"::error file={values_file}::{'.'.join(path)} differs from gitops/apps/{app_name}.yaml")
+            errors += 1
+        else:
+            print(f"ok  {app_name:<26} {'.'.join(path)} same as EKS")
+
 sys.exit(1 if errors else 0)

@@ -1,0 +1,49 @@
+# AKS values for Tempo: same monolithic setup as EKS (gitops/apps/tempo.yaml), with
+# trace blocks in Azure Blob through workload identity (terraform/azure/aks/observability.tf).
+serviceAccount:
+  create: true
+  name: tempo
+  annotations:
+    # terraform -chdir=terraform/azure/aks output -raw tempo_client_id
+    azure.workload.identity/client-id: "00000000-0000-0000-0000-000000000000"
+podLabels:
+  azure.workload.identity/use: "true"
+nodeSelector: {platform-lab/pool: system}
+tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
+persistence:
+  enabled: true # WAL survives restarts; blocks go to Blob
+  storageClassName: premium-zrs
+  size: 10Gi
+serviceMonitor:
+  enabled: true
+tempo:
+  reportingEnabled: false
+  retention: 168h
+  storage:
+    trace:
+      backend: azure
+      azure:
+        container_name: tempo-traces
+        storage_account_name: stplatformlabhayzedak # terraform output -raw observability_storage_account
+        use_federated_token: true # AZURE_CLIENT_ID / AZURE_FEDERATED_TOKEN_FILE from the webhook
+      wal:
+        path: /var/tempo/wal
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: http://kube-prometheus-stack-prometheus.monitoring.svc:9090/api/v1/write
+  overrides:
+    defaults:
+      metrics_generator:
+        processors:
+          - service-graphs
+          - span-metrics
+  resources:
+    requests: {cpu: 250m, memory: 1Gi}
+    limits: {memory: 2Gi}

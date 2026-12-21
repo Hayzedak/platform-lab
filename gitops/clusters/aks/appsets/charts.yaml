@@ -57,6 +57,21 @@ spec:
                   chart: opencost
                   version: 2.5.36
                   namespace: opencost
+                - app: loki
+                  repoURL: https://grafana.github.io/helm-charts
+                  chart: loki
+                  version: 7.7.0
+                  namespace: monitoring
+                - app: tempo
+                  repoURL: https://grafana.github.io/helm-charts
+                  chart: tempo
+                  version: 1.24.4
+                  namespace: monitoring
+                - app: alloy
+                  repoURL: https://grafana.github.io/helm-charts
+                  chart: alloy
+                  version: 1.16.1
+                  namespace: monitoring
   syncPolicy:
     # Deleting the ApplicationSet (or a cluster) must not uninstall add-ons and CRDs
     preserveResourcesOnDeletion: true

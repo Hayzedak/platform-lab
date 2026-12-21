@@ -1,0 +1,73 @@
+# AKS values for Loki: same SimpleScalable layout as EKS (gitops/apps/loki.yaml),
+# but chunks and ruler data go to Azure Blob instead of S3. Auth is workload
+# identity: no storage keys; the pods exchange their ServiceAccount token for an
+# Entra token (terraform/azure/aks/observability.tf).
+deploymentMode: SimpleScalable
+
+serviceAccount:
+  create: true
+  name: loki
+  annotations:
+    # terraform -chdir=terraform/azure/aks output -raw loki_client_id
+    azure.workload.identity/client-id: "00000000-0000-0000-0000-000000000000"
+
+loki:
+  auth_enabled: false
+  # The AKS webhook injects the federated token + AZURE_* env vars into labelled pods
+  podLabels:
+    azure.workload.identity/use: "true"
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: azure
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  storage:
+    type: azure
+    bucketNames:
+      # Blob containers, = terraform/azure/aks/observability.tf
+      chunks: loki-chunks
+      ruler: loki-ruler
+    azure:
+      accountName: stplatformlabhayzedak # terraform output -raw observability_storage_account
+      useFederatedToken: true
+  limits_config:
+    retention_period: 30d
+    ingestion_rate_mb: 10
+    ingestion_burst_size_mb: 20
+    max_query_series: 5000
+  compactor:
+    retention_enabled: true
+    delete_request_store: azure
+
+write:
+  replicas: 3
+  persistence:
+    storageClass: premium-zrs
+    size: 10Gi
+read:
+  replicas: 2
+backend:
+  replicas: 2
+  persistence:
+    storageClass: premium-zrs
+    size: 10Gi
+
+chunksCache:
+  allocatedMemory: 1024
+resultsCache:
+  allocatedMemory: 512
+
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+minio:
+  enabled: false
+
+monitoring:
+  serviceMonitor:
+    enabled: true

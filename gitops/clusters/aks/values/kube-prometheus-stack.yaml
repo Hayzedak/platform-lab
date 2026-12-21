@@ -1,6 +1,5 @@
 # AKS overrides for kube-prometheus-stack. Leaner than EKS for now: no Slack routing
-# (default Alertmanager config) and no Loki/Tempo datasources until those run on
-# Azure Blob (follow-up).
+# (default Alertmanager config). Loki/Tempo datasources match EKS.
 crds:
   enabled: false  # owned by the prometheus-operator-crds app
 
@@ -71,6 +70,45 @@ grafana:
   sidecar:
     dashboards:
       searchNamespace: ALL
+  # Same Loki/Tempo datasources and cross-links as EKS (Loki/Tempo run on Azure Blob here)
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      access: proxy
+      url: http://loki-gateway.monitoring.svc
+      jsonData:
+        maxLines: 1000
+        # Jump from a log line containing a trace ID straight to the trace
+        derivedFields:
+          - name: TraceID
+            matcherRegex: '(?:trace_?id|traceID)[=:\s"]+(\w+)'
+            url: "$${__value.raw}"
+            datasourceUid: tempo
+    - name: Tempo
+      type: tempo
+      uid: tempo
+      access: proxy
+      url: http://tempo.monitoring.svc:3200
+      jsonData:
+        # Trace -> the logs of the pod that produced the span, +/- 1 minute
+        tracesToLogsV2:
+          datasourceUid: loki
+          spanStartTimeShift: "-1m"
+          spanEndTimeShift: "1m"
+          filterByTraceID: true
+          tags:
+            - key: k8s.namespace.name
+              value: namespace
+            - key: k8s.pod.name
+              value: pod
+        # Trace -> RED metrics produced by Tempo's metrics generator
+        tracesToMetrics:
+          datasourceUid: prometheus
+        serviceMap:
+          datasourceUid: prometheus
+        nodeGraph:
+          enabled: true
 
 kube-state-metrics:
   nodeSelector: {platform-lab/pool: system}
