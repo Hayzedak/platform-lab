@@ -27,3 +27,18 @@ output "external_secrets_client_id" {
   description = "Annotate the external-secrets ServiceAccount with azure.workload.identity/client-id = this."
   value       = azurerm_user_assigned_identity.external_secrets.client_id
 }
+
+output "observability_storage_account" {
+  description = "Storage account for Loki and Tempo (loki.storage.azure.accountName / tempo storage_account_name)."
+  value       = azurerm_storage_account.observability.name
+}
+
+output "loki_client_id" {
+  description = "Annotate the loki ServiceAccount with azure.workload.identity/client-id = this."
+  value       = azurerm_user_assigned_identity.observability["loki"].client_id
+}
+
+output "tempo_client_id" {
+  description = "Annotate the tempo ServiceAccount with azure.workload.identity/client-id = this."
+  value       = azurerm_user_assigned_identity.observability["tempo"].client_id
+}

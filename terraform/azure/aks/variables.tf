@@ -103,3 +103,14 @@ variable "key_vault_suffix" {
   type        = string
   default     = "hayzedak"
 }
+
+variable "storage_suffix" {
+  description = "Suffix that makes the storage account name globally unique (3-24 lowercase letters and digits)."
+  type        = string
+  default     = "hayzedak"
+
+  validation {
+    condition     = can(regex("^[a-z0-9]+$", var.storage_suffix)) && length("st${replace(var.name, "-", "")}${var.storage_suffix}") <= 24
+    error_message = "storage_suffix must be lowercase letters/digits, and st<name><suffix> must be at most 24 characters."
+  }
+}
