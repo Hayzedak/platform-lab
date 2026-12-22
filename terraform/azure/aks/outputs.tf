@@ -42,3 +42,23 @@ output "tempo_client_id" {
   description = "Annotate the tempo ServiceAccount with azure.workload.identity/client-id = this."
   value       = azurerm_user_assigned_identity.observability["tempo"].client_id
 }
+
+output "alb_controller_client_id" {
+  description = "albController.podIdentity.clientID for the ALB controller chart."
+  value       = azurerm_user_assigned_identity.alb_controller.client_id
+}
+
+output "agc_id" {
+  description = "Gateway annotation alb.networking.azure.io/alb-id."
+  value       = azurerm_application_load_balancer.this.id
+}
+
+output "agc_subnet_cidr" {
+  description = "AGC proxy subnet; must match the AKS ipBlock in gitops/workloads/demo-app/networkpolicy.yaml."
+  value       = one(azurerm_subnet.agc.address_prefixes)
+}
+
+output "gateway_fqdn" {
+  description = "Public hostname of the AKS Gateway (curl http://<this>/)."
+  value       = azurerm_application_load_balancer_frontend.public.fully_qualified_domain_name
+}
