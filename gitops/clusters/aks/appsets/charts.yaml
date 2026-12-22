@@ -4,6 +4,7 @@
 #
 # Chart versions must equal the ones in gitops/apps/<app>.yaml; CI checks this
 # (.github/scripts/check-chart-versions.py), so both clouds upgrade together.
+# Elements marked cloudOnly have no EKS twin and are skipped by that check.
 # Per-cloud values live in gitops/clusters/aks/values/<app>.yaml.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -72,6 +73,13 @@ spec:
                   chart: alloy
                   version: 1.16.1
                   namespace: monitoring
+                # AKS only (no EKS twin): Gateway API controller for Application Gateway for Containers
+                - app: alb-controller
+                  repoURL: mcr.microsoft.com/application-lb/charts
+                  chart: alb-controller
+                  version: 1.13.2
+                  namespace: azure-alb-system
+                  cloudOnly: azure
   syncPolicy:
     # Deleting the ApplicationSet (or a cluster) must not uninstall add-ons and CRDs
     preserveResourcesOnDeletion: true

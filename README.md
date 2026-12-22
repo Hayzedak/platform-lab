@@ -2,7 +2,7 @@
 
 A production-style, GitOps-driven Kubernetes platform on **AWS EKS** and **Azure AKS**, built the way I'd build one at work: everything in code, everything reviewed, nothing clicked in a console.
 
-> Status: ✅ Phase 1 (foundations) · ✅ Phase 2 (GitOps + Gateway API) · ✅ Phase 3 (scaling & cost) · ✅ Phase 4 (observability) · ✅ Phase 5 (security) · 🚧 Phase 6 (AKS) · 🚧 Phase 7 (reliability). See the [roadmap](#roadmap).
+> Status: ✅ Phase 1 (foundations) · ✅ Phase 2 (GitOps + Gateway API) · ✅ Phase 3 (scaling & cost) · ✅ Phase 4 (observability) · ✅ Phase 5 (security) · ✅ Phase 6 (AKS) · 🚧 Phase 7 (reliability). See the [roadmap](#roadmap).
 
 ## Architecture
 
@@ -34,7 +34,7 @@ flowchart LR
 ```
 terraform/
   aws/eks/          # VPC + EKS cluster (terraform-aws-modules), IRSA, add-ons
-  azure/aks/        # VNet + AKS (CNI Overlay, Cilium, Entra RBAC, workload identity), Key Vault, Blob storage for Loki/Tempo
+  azure/aks/        # VNet + AKS (CNI Overlay, Cilium, Entra RBAC, workload identity), Key Vault, Blob storage for Loki/Tempo, App Gateway for Containers
 gitops/
   bootstrap/        # One-time Argo CD Helm install + values
   root.yaml         # App-of-apps: syncs projects/, apps/ and clusters/*/appsets/
@@ -60,7 +60,7 @@ docs/game-days/     # Game day template + plans
 | 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, metrics-server + HPA ✅, PodDisruptionBudgets ✅, OpenCost with cost-per-namespace rules and dashboard ✅ | ✅ |
 | 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅ | ✅ |
 | 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | ✅ |
-| 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, hub-and-spoke Argo CD with ApplicationSets for AKS ✅, Loki/Tempo on Azure Blob with workload identity ✅, a Gateway on AKS | 🚧 |
+| 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, hub-and-spoke Argo CD with ApplicationSets for AKS ✅, Loki/Tempo on Azure Blob with workload identity ✅, Gateway API on AKS with Application Gateway for Containers ✅ | ✅ |
 | 7. Reliability | Chaos Mesh (namespace opt-in, security mode) ✅, experiments as code + SLO-guarded workflow ✅, runbooks linked from every alert ✅, game day template + first plan ✅, first game day run | 🚧 |
 
 ## Getting started
@@ -106,7 +106,9 @@ Argo CD stays on EKS and deploys to AKS as a remote cluster. EKS keeps its own
 Applications in `gitops/apps/`; any cluster registered with the label `cloud=azure`
 gets the add-ons from `gitops/clusters/aks/appsets/` (cert-manager, External Secrets
 with Key Vault, Kyverno + policies, kube-prometheus-stack, Loki + Tempo on Azure Blob,
-Alloy, Trivy Operator, OpenCost, demo-app). Chart versions must match the EKS apps; CI enforces it.
+Alloy, Trivy Operator, OpenCost, the ALB controller + a `public` Gateway on
+Application Gateway for Containers, demo-app). The demo-app HTTPRoute is the same
+file on both clouds: only the Gateway behind it differs. Chart versions must match the EKS apps; CI enforces it.
 
 ```bash
 # 1. Put the Terraform outputs into Git
@@ -114,10 +116,15 @@ terraform -chdir=terraform/azure/aks output -raw external_secrets_client_id  # -
 terraform -chdir=terraform/azure/aks output -raw key_vault_uri               # -> clusters/aks/manifests/cluster-secret-store.yaml
 terraform -chdir=terraform/azure/aks output -raw loki_client_id              # -> clusters/aks/values/loki.yaml
 terraform -chdir=terraform/azure/aks output -raw tempo_client_id             # -> clusters/aks/values/tempo.yaml
+terraform -chdir=terraform/azure/aks output -raw alb_controller_client_id    # -> clusters/aks/values/alb-controller.yaml
+terraform -chdir=terraform/azure/aks output -raw agc_id                      # -> clusters/aks/manifests/gateway.yaml
 
 # 2. Register the cluster in the EKS-hosted Argo CD (see gitops/examples/aks-cluster-secret.yaml)
 argocd cluster add aks-platform-lab --name aks-platform-lab --label cloud=azure
 
 # 3. Watch the ApplicationSets generate aks-platform-lab-* apps
 argocd app list -l cloud=azure
+
+# 4. Same app, second cloud
+curl -s "http://$(terraform -chdir=terraform/azure/aks output -raw gateway_fqdn)/"
 ```

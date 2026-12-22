@@ -1,0 +1,55 @@
+# The AKS twin of gitops/manifests/gateway/gateway.yaml: same name, namespace and
+# listener, so gitops/workloads/demo-app/httproute.yaml attaches unchanged on both
+# clouds. Only the class and the cloud wiring differ.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: gateway-system
+  annotations:
+    # terraform -chdir=terraform/azure/aks output -raw agc_id
+    alb.networking.azure.io/alb-id: >-
+      /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-platform-lab/providers/Microsoft.ServiceNetworking/trafficControllers/agc-platform-lab
+spec:
+  gatewayClassName: azure-alb-external # created by the ALB controller
+  # The Terraform-managed frontend (stable FQDN); the controller won't make its own
+  addresses:
+    - type: alb.networking.azure.io/alb-frontend
+      value: fe-public
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              platform-lab/tier: workloads
+---
+# Explicit AGC health probe for demo-app. Without it AGC copies the pod's readiness
+# probe, which ties load-balancer behaviour to a field app teams may change.
+apiVersion: alb.networking.azure.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: demo-app
+  namespace: apps-demo
+spec:
+  targetRef:
+    group: ""
+    kind: Service
+    name: demo-app
+    namespace: apps-demo
+  default:
+    interval: 10s
+    timeout: 3s
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+    http:
+      path: /healthz
+      match:
+        statusCodes:
+          - start: 200
+            end: 299

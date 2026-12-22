@@ -15,6 +15,9 @@ for appset_file in sorted(root.glob("clusters/*/appsets/*.yaml")):
             for el in sub.get("list", {}).get("elements", []):
                 if "chart" not in el:
                     continue
+                if el.get("cloudOnly"):
+                    print(f"skip {el['app']:<26} {el['version']} (only on {el['cloudOnly']})")
+                    continue
                 app_file = root / "apps" / f"{el['app']}.yaml"
                 app = yaml.safe_load(app_file.read_text())
                 sources = app["spec"].get("sources") or [app["spec"]["source"]]

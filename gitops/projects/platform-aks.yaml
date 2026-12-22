@@ -18,6 +18,7 @@ spec:
     - https://aquasecurity.github.io/helm-charts/
     - https://opencost.github.io/opencost-helm-chart
     - https://grafana.github.io/helm-charts
+    - mcr.microsoft.com/application-lb/charts
   destinations:
     - name: "aks-*"
       namespace: "*"

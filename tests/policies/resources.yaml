@@ -75,3 +75,18 @@ spec:
           image: ghcr.io/chaos-mesh/chaos-daemon:v2.8.10
           securityContext: {privileged: true}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {memory: 256Mi}}
+---
+# AKS add-on from Microsoft's registry: trusted
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: alb-controller, namespace: azure-alb-system}
+spec:
+  selector: {matchLabels: {app: alb-controller}}
+  template:
+    metadata: {labels: {app: alb-controller}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: alb-controller
+          image: mcr.microsoft.com/application-lb/images/alb-controller:1.13.2
+          resources: {requests: {cpu: 100m, memory: 200Mi}, limits: {memory: 400Mi}}

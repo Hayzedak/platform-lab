@@ -1,0 +1,14 @@
+# Registers Microsoft's OCI Helm registry that hosts the ALB controller chart
+# (Application Gateway for Containers). Pulled by the hub Argo CD, deployed to AKS.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-alb-controller-oci
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  type: helm
+  name: alb-controller
+  url: mcr.microsoft.com/application-lb/charts
+  enableOCI: "true"

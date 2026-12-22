@@ -1,5 +1,6 @@
 # Images may only come from registries we trust (and that aren't rate-limited
-# like anonymous Docker Hub pulls). Private ECR in any account/region is allowed.
+# like anonymous Docker Hub pulls). Private ECR in any account/region is allowed,
+# and Microsoft's MCR for AKS components such as the ALB controller.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
@@ -31,7 +32,8 @@ spec:
       expression: object.spec.containers + object.spec.?initContainers.orValue([])
     - name: allowed
       expression: >-
-        ['registry.k8s.io/', 'public.ecr.aws/', 'ghcr.io/', 'quay.io/', 'mirror.gcr.io/']
+        ['registry.k8s.io/', 'public.ecr.aws/', 'ghcr.io/', 'quay.io/', 'mirror.gcr.io/',
+         'mcr.microsoft.com/']
     - name: untrusted
       expression: >-
         variables.containers.map(c, c.image).filter(i,

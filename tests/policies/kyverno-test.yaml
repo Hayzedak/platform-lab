@@ -80,6 +80,11 @@ results:
     result: pass
   - policy: restrict-image-registries
     isValidatingPolicy: true
+    resources: [alb-controller]
+    kind: Deployment
+    result: pass
+  - policy: restrict-image-registries
+    isValidatingPolicy: true
     resources: [bad-platform]
     kind: Deployment
     result: pass

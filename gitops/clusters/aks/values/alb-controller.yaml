@@ -1,0 +1,15 @@
+# ALB controller for Application Gateway for Containers (AKS only).
+# It watches Gateway/HTTPRoute objects and programs the AGC that Terraform created
+# (terraform/azure/aks/gateway.tf). It does not create or delete the AGC itself.
+albController:
+  namespace: azure-alb-system # = Argo CD destination; the FIC subject depends on it
+  podIdentity:
+    # terraform -chdir=terraform/azure/aks output -raw alb_controller_client_id
+    clientID: "00000000-0000-0000-0000-000000000000"
+  # Gateway API CRDs are owned by the gateway-api-crds app (same version on both
+  # clouds). Two owners of one CRD = an upgrade tug-of-war.
+  installGatewayApiCRDs: false
+  controller:
+    replicaCount: 2
+    nodeSelector: {platform-lab/pool: system}
+    tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
