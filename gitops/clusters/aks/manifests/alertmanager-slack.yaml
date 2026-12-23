@@ -1,0 +1,21 @@
+# Slack webhook for Alertmanager, from Key Vault (never in Git). Create it once:
+#   az keyvault secret set --vault-name kv-platformlab-hayzedak \
+#     -n alertmanager-slack-webhook-url --value 'https://hooks.slack.com/services/...'
+# Same Secret name and key as on EKS, so the Alertmanager config is identical.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: alertmanager-slack
+  namespace: monitoring
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: azure-key-vault
+  target:
+    name: alertmanager-slack
+    creationPolicy: Owner
+  data:
+    - secretKey: webhook-url
+      remoteRef:
+        key: alertmanager-slack-webhook-url

@@ -1,5 +1,6 @@
-# AKS overrides for kube-prometheus-stack. Leaner than EKS for now: no Slack routing
-# (default Alertmanager config). Loki/Tempo datasources match EKS.
+# AKS values for kube-prometheus-stack. Alerting is the same as EKS: same rules
+# (aks-monitoring app), same Alertmanager routing and Slack templates (CI checks
+# the config is identical), Slack webhook from Key Vault. Loki/Tempo datasources match EKS.
 crds:
   enabled: false  # owned by the prometheus-operator-crds app
 
@@ -23,6 +24,11 @@ prometheus:
     ruleSelectorNilUsesHelmValues: false
     probeSelectorNilUsesHelmValues: false
     scrapeConfigSelectorNilUsesHelmValues: false
+    # Lets Tempo's metrics generator push span metrics / service graphs
+    enableRemoteWriteReceiver: true
+    externalLabels:
+      cluster: aks-platform-lab
+      cloud: azure
     retention: 15d
     retentionSize: 18GB
     nodeSelector: {platform-lab/pool: system}
@@ -40,8 +46,54 @@ prometheus:
               storage: 20Gi
 
 alertmanager:
+  # Copied from gitops/apps/kube-prometheus-stack.yaml; must stay identical (CI)
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: slack-alerts
+      group_by: ["cluster", "alertname", "namespace", "slo"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: ['alertname = "Watchdog"']
+        - receiver: "null"
+          matchers: ['severity = "info"']
+        - receiver: slack-page
+          matchers: ['severity = "critical"']
+          repeat_interval: 1h
+    inhibit_rules:
+      - source_matchers: ['severity = "critical"']
+        target_matchers: ['severity = "warning"']
+        equal: ["cluster", "alertname", "namespace"]
+    receivers:
+      - name: "null"
+      - name: slack-alerts
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+            channel: "#platform-alerts"
+            send_resolved: true
+            title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.cluster }})'
+            # Slack link syntax <url|label>: one click from the alert to its runbook
+            text: >-
+              {{ range .Alerts }}{{ .Annotations.summary }}{{ if .Annotations.runbook_url }}
+              <{{ .Annotations.runbook_url }}|runbook>{{ end }}{{ "\n" }}{{ end }}
+      - name: slack-page
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+            channel: "#platform-oncall"
+            send_resolved: true
+            title: ':rotating_light: {{ .CommonLabels.alertname }} ({{ .CommonLabels.cluster }})'
+            text: >-
+              {{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ .Annotations.description }}{{ "\n" }}{{ if
+              .Annotations.runbook_url }}:book: <{{ .Annotations.runbook_url }}|Runbook>{{ "\n" }}{{ end }}{{ end }}
   alertmanagerSpec:
     replicas: 2
+    # Mounted at /etc/alertmanager/secrets/alertmanager-slack/ (ExternalSecret from Key Vault)
+    secrets:
+      - alertmanager-slack
     nodeSelector: {platform-lab/pool: system}
     tolerations: [{key: CriticalAddonsOnly, operator: Exists, effect: NoSchedule}]
     storage:

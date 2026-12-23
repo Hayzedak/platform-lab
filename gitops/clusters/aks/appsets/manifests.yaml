@@ -23,33 +23,47 @@ spec:
                   repoURL: https://github.com/Hayzedak/platform-lab.git
                   revision: main
                   path: gitops/manifests/namespaces
+                  include: "*.yaml"
                   namespace: default
                 # HTTPRoute CRDs for demo-app (no Gateway controller on AKS yet)
                 - app: gateway-api-crds
                   repoURL: https://github.com/kubernetes-sigs/gateway-api.git
                   revision: v1.6.3
                   path: config/crd/standard
+                  include: "*.yaml"
                   namespace: default
                 - app: kyverno-policies
                   repoURL: https://github.com/Hayzedak/platform-lab.git
                   revision: main
                   path: gitops/manifests/policies
+                  include: "*.yaml"
                   namespace: kyverno
                 - app: opencost-netpol
                   repoURL: https://github.com/Hayzedak/platform-lab.git
                   revision: main
                   path: gitops/manifests/opencost
+                  include: "*.yaml"
                   namespace: opencost
                 # Key Vault ClusterSecretStore, Grafana secret, premium-zrs StorageClass
                 - app: aks-config
                   repoURL: https://github.com/Hayzedak/platform-lab.git
                   revision: main
                   path: gitops/clusters/aks/manifests
+                  include: "*.yaml"
                   namespace: default
+                # Alert rules + cost dashboard shared with EKS. Only rules-*/dashboard-*:
+                # the rest of that directory points at AWS Secrets Manager.
+                - app: aks-monitoring
+                  repoURL: https://github.com/Hayzedak/platform-lab.git
+                  revision: main
+                  path: gitops/manifests/monitoring
+                  include: "{rules-*.yaml,dashboard-*.yaml}"
+                  namespace: monitoring
                 - app: demo-app
                   repoURL: https://github.com/Hayzedak/platform-lab.git
                   revision: main
                   path: gitops/workloads/demo-app
+                  include: "*.yaml"
                   namespace: apps-demo
   syncPolicy:
     preserveResourcesOnDeletion: true
@@ -67,6 +81,8 @@ spec:
         repoURL: "{{ .repoURL }}"
         targetRevision: "{{ .revision }}"
         path: "{{ .path }}"
+        directory:
+          include: "{{ .include }}"
       destination:
         name: "{{ .name }}"
         namespace: "{{ .namespace }}"

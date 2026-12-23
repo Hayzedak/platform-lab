@@ -48,7 +48,7 @@ gitops/
 docs/runbooks/      # One runbook per alert family (linked from each alert's runbook_url)
 docs/game-days/     # Game day template + plans
   examples/         # Usage examples, not synced
-.github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan
+.github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan, kubeconform, kyverno test, promtool/amtool
 ```
 
 ## Roadmap
@@ -58,7 +58,7 @@ docs/game-days/     # Game day template + plans
 | 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS, managed node group, IRSA / Pod Identity, Terraform CI | ✅ |
 | 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller ✅, External Secrets (AWS Secrets Manager) ✅, Gateway API on a shared ALB ✅ | ✅ |
 | 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, metrics-server + HPA ✅, PodDisruptionBudgets ✅, OpenCost with cost-per-namespace rules and dashboard ✅ | ✅ |
-| 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅ | ✅ |
+| 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅, rules and Alertmanager routing checked with promtool/amtool in CI ✅ | ✅ |
 | 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | ✅ |
 | 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, hub-and-spoke Argo CD with ApplicationSets for AKS ✅, Loki/Tempo on Azure Blob with workload identity ✅, Gateway API on AKS with Application Gateway for Containers ✅ | ✅ |
 | 7. Reliability | Chaos Mesh (namespace opt-in, security mode) ✅, experiments as code + SLO-guarded workflow ✅, runbooks linked from every alert ✅, game day template + first plan ✅, first game day run | 🚧 |
@@ -108,7 +108,10 @@ gets the add-ons from `gitops/clusters/aks/appsets/` (cert-manager, External Sec
 with Key Vault, Kyverno + policies, kube-prometheus-stack, Loki + Tempo on Azure Blob,
 Alloy, Trivy Operator, OpenCost, the ALB controller + a `public` Gateway on
 Application Gateway for Containers, demo-app). The demo-app HTTPRoute is the same
-file on both clouds: only the Gateway behind it differs. Chart versions must match the EKS apps; CI enforces it.
+file on both clouds: only the Gateway behind it differs. Alerting is shared too: the
+same rules and SLOs, and the same Alertmanager routing to Slack (webhook from Key Vault),
+with a `cluster` label on every alert so one channel serves both clouds. Chart versions
+and the shared Alloy/Alertmanager config must match EKS; CI enforces it.
 
 ```bash
 # 1. Put the Terraform outputs into Git
