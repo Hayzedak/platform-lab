@@ -36,6 +36,7 @@ for appset_file in sorted(root.glob("clusters/*/appsets/*.yaml")):
 # Key path inside the EKS valuesObject == key path inside the AKS values file.
 SAME_ON_BOTH = {
     "alloy": ("alloy", "configMap", "content"),  # the log + trace pipeline
+    "kube-prometheus-stack": ("alertmanager", "config"),  # alert routing + Slack templates
 }
 for app_name, path in SAME_ON_BOTH.items():
     eks = yaml.safe_load((root / "apps" / f"{app_name}.yaml").read_text())

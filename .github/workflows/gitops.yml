@@ -19,6 +19,8 @@ env:
   KUBECONFORM_VERSION: v0.8.0
   KYVERNO_VERSION: v1.19.2
   CHAOS_MESH_VERSION: v2.8.10
+  PROMETHEUS_VERSION: "3.17.0"
+  ALERTMANAGER_VERSION: "0.35.1"
 
 jobs:
   lint:
@@ -56,7 +58,7 @@ jobs:
             -schema-location '/tmp/chaos-schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             gitops/chaos/
 
-      - name: Chart versions match across clouds
+      - name: Chart versions and shared config match across clouds
         run: python3 .github/scripts/check-chart-versions.py
 
       - name: shellcheck
@@ -77,3 +79,40 @@ jobs:
       - name: Policy unit tests
         # Fails if a policy stops catching the bad fixture or starts flagging the good one
         run: kyverno test tests/policies
+
+  alerting:
+    name: promtool / amtool
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install promtool and amtool
+        run: |
+          gh_dl=https://github.com/prometheus
+          prom="prometheus-${PROMETHEUS_VERSION}.linux-amd64"
+          am="alertmanager-${ALERTMANAGER_VERSION}.linux-amd64"
+          curl -sSL "${gh_dl}/prometheus/releases/download/v${PROMETHEUS_VERSION}/${prom}.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin --strip-components=1 "${prom}/promtool"
+          curl -sSL "${gh_dl}/alertmanager/releases/download/v${ALERTMANAGER_VERSION}/${am}.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin --strip-components=1 "${am}/amtool"
+
+      - name: Extract rules and Alertmanager configs
+        run: python3 .github/scripts/extract-alerting.py /tmp/alerting
+
+      - name: promtool check rules
+        run: promtool check rules /tmp/alerting/rules/*.yaml
+
+      - name: amtool check-config (EKS + AKS)
+        run: amtool check-config /tmp/alerting/alertmanager/*.yaml
+
+      - name: Routing tests
+        # Critical pages on-call, warnings go to the alerts channel, Watchdog is dropped
+        run: |
+          for cloud in eks aks; do
+            cfg="/tmp/alerting/alertmanager/${cloud}.yaml"
+            amtool config routes test --config.file="$cfg" --verify.receivers=slack-page \
+              severity=critical alertname=DemoAppErrorBudgetBurnFast cluster="${cloud}-platform-lab"
+            amtool config routes test --config.file="$cfg" --verify.receivers=slack-alerts \
+              severity=warning alertname=CertificateExpiringSoon cluster="${cloud}-platform-lab"
+            amtool config routes test --config.file="$cfg" --verify.receivers=null alertname=Watchdog
+          done
