@@ -48,6 +48,8 @@ YAML
 ```
 The default-deny NetworkPolicy blocks this pod. For the session, add a temporary policy allowing
 `app.kubernetes.io/name: load` → demo-app:8080 and egress to DNS, and delete both afterwards.
+`scripts/game-day/run.sh` applies exactly this (pod + both policies) from
+[`scripts/game-day/load.yaml`](../../scripts/game-day/load.yaml) and removes it afterwards.
 
 ## 4. Hypotheses
 | # | Experiment | Hypothesis |
@@ -69,6 +71,15 @@ The default-deny NetworkPolicy blocks this pod. For the session, add a temporary
 - [ ] Alert channel open
 
 ## 7. Run
+The runner does the load, steady state, workflow, abort guard, cleanup and report in one go:
+```bash
+scripts/game-day/run.sh --context <eks-context>
+# -> docs/game-days/<date>-demo-app-run.md (steady state, timeline, result); then fill in 8 and 9
+```
+It aborts on its own if the 5m error ratio is at or above 7.2% for two samples in a row (on top of
+the workflow's StatusCheck), and always deletes the workflow, chaos objects and load, even on Ctrl-C.
+
+By hand, if needed:
 ```bash
 kubectl create -f gitops/chaos/demo-app/game-day-workflow.yaml
 kubectl -n apps-demo get workflownodes -w

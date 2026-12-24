@@ -1,0 +1,69 @@
+# Steady in-cluster load for a game day, plus the two NetworkPolicies it needs
+# (apps-demo is default-deny). Applied and deleted by run.sh; everything carries
+# platform-lab/game-day=true so cleanup can't miss a piece.
+# The pod passes Pod Security "restricted" and the Kyverno policies.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: game-day-load
+  namespace: apps-demo
+  labels:
+    app.kubernetes.io/name: game-day-load
+    platform-lab/game-day: "true"
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: load
+      image: registry.k8s.io/e2e-test-images/agnhost:2.55
+      # ~20 req/s through the Service, so the SLI has enough samples to mean something
+      command: ["/bin/sh", "-c", "while true; do wget -q -O /dev/null http://demo-app/hostname; sleep 0.05; done"]
+      resources:
+        requests: {cpu: 50m, memory: 32Mi}
+        limits: {memory: 64Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: ["ALL"]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: game-day-load-egress
+  namespace: apps-demo
+  labels:
+    platform-lab/game-day: "true"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: game-day-load
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: demo-app
+      ports:
+        - {protocol: TCP, port: 8080}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: game-day-load-to-demo-app
+  namespace: apps-demo
+  labels:
+    platform-lab/game-day: "true"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: demo-app
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: game-day-load
+      ports:
+        - {protocol: TCP, port: 8080}

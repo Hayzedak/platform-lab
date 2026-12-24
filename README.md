@@ -45,9 +45,10 @@ gitops/
   workloads/        # Application manifests (demo-app: HPA, PDB, probes, spread)
   clusters/aks/     # ApplicationSets (cluster generator, cloud=azure), AKS values + manifests
   chaos/            # Chaos Mesh experiments + SLO-guarded game day workflow (run on demand, not synced)
+  examples/         # Usage examples, not synced
 docs/runbooks/      # One runbook per alert family (linked from each alert's runbook_url)
 docs/game-days/     # Game day template + plans
-  examples/         # Usage examples, not synced
+scripts/game-day/   # Game-day runner: load, steady state, SLO-guarded chaos, cleanup, report
 .github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan, kubeconform, kyverno test, promtool/amtool
 ```
 
@@ -61,7 +62,7 @@ docs/game-days/     # Game day template + plans
 | 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅, rules and Alertmanager routing checked with promtool/amtool in CI ✅ | ✅ |
 | 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | ✅ |
 | 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, hub-and-spoke Argo CD with ApplicationSets for AKS ✅, Loki/Tempo on Azure Blob with workload identity ✅, Gateway API on AKS with Application Gateway for Containers ✅ | ✅ |
-| 7. Reliability | Chaos Mesh (namespace opt-in, security mode) ✅, experiments as code + SLO-guarded workflow ✅, runbooks linked from every alert ✅, game day template + first plan ✅, first game day run | 🚧 |
+| 7. Reliability | Chaos Mesh (namespace opt-in, security mode) ✅, experiments as code + SLO-guarded workflow ✅, runbooks linked from every alert ✅, game day template + first plan ✅, scripted game-day runner (SLO abort guard, auto cleanup, Markdown report, tested in CI without a cluster) ✅, first game day run | 🚧 |
 
 ## Getting started
 
