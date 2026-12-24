@@ -3,9 +3,9 @@ name: gitops
 on:
   push:
     branches: [main]
-    paths: ["gitops/**", "tests/policies/**", ".yamllint.yaml", ".github/workflows/gitops.yml", ".github/scripts/**"]
+    paths: ["gitops/**", "tests/**", "scripts/**", ".yamllint.yaml", ".github/workflows/gitops.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["gitops/**", "tests/policies/**", ".yamllint.yaml", ".github/workflows/gitops.yml", ".github/scripts/**"]
+    paths: ["gitops/**", "tests/**", "scripts/**", ".yamllint.yaml", ".github/workflows/gitops.yml", ".github/scripts/**"]
   workflow_dispatch:
 
 permissions:
@@ -61,8 +61,16 @@ jobs:
       - name: Chart versions and shared config match across clouds
         run: python3 .github/scripts/check-chart-versions.py
 
+      - name: kubeconform (game-day load manifest)
+        run: kubeconform -strict -summary scripts/game-day/load.yaml
+
       - name: shellcheck
-        run: shellcheck gitops/bootstrap/*.sh
+        run: shellcheck gitops/bootstrap/*.sh scripts/game-day/*.sh tests/game-day/kubectl tests/game-day/*.sh
+
+      - name: Game-day runner tests (fake kubectl, no cluster)
+        # Healthy run, fast-burn abort by the runner, abort by the workflow's
+        # StatusCheck, and the single-replica pre-flight refusal
+        run: tests/game-day/test.sh
 
   policy-tests:
     name: kyverno test

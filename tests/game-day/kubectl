@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Fake kubectl for testing scripts/game-day/run.sh without a cluster.
+# FAKE_STATE: directory for state; FAKE_SCENARIO: ok | burn | one-replica | workflow-abort
+set -euo pipefail
+state="${FAKE_STATE:?}"
+scenario="${FAKE_SCENARIO:-ok}"
+echo "kubectl $*" >> "${state}/calls.log"
+
+args=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --context) [[ "$2" == "lab" ]] || { echo "unexpected context $2" >&2; exit 1; }; shift 2 ;;
+    -n) shift 2 ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+set -- "${args[@]}"
+
+started() { [[ -f "${state}/workflow" ]]; }
+polls() { cat "${state}/polls" 2> /dev/null || echo 0; }
+
+case "$1 ${2:-}" in
+  "get --raw")
+    query="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1]))' "${3#*query=}")"
+    value=""
+    case "${query}" in
+      up) value=1 ;;
+      *ratio_rate5m*)
+        value=0.001
+        if started && [[ "${scenario}" == "burn" ]]; then value=0.10; fi ;;
+      *remaining_ratio*) value=0.98 ;;
+      *histogram_quantile*) value=0.120 ;;
+    esac
+    jq -n --arg v "${value}" '{status: "success", data: {resultType: "vector",
+      result: (if $v == "" then [] else [{metric: {}, value: [0, $v]}] end)}}'
+    ;;
+  "get pods")
+    echo '{"items":[{"status":{"conditions":[{"type":"Ready","status":"True"}]}}]}' ;;
+  "get deployment")
+    replicas=3; [[ "${scenario}" == "one-replica" ]] && replicas=1
+    echo "{\"status\":{\"readyReplicas\":${replicas}}}" ;;
+  "get workflow")
+    started || exit 1
+    echo $(($(polls) + 1)) > "${state}/polls"
+    if [[ "$(polls)" -ge 3 && "${scenario}" == "ok" ]]; then
+      echo '{"status":{"conditions":[{"type":"Accomplished","status":"True","reason":""}]}}'
+    else
+      echo '{"status":{"conditions":[]}}'
+    fi ;;
+  "get workflownodes")
+    aborted=False; [[ "${scenario}" == "workflow-abort" && "$(polls)" -ge 2 ]] && aborted=True
+    jq -n --arg a "${aborted}" '{items: [
+      {spec: {templateName: "pod-kill"}, status: {conditions: [
+        {type: "ChaosInjected", status: "True"}, {type: "Aborted", status: $a}]}}]}' ;;
+  "create -f") touch "${state}/workflow" ;;
+  "delete workflow") rm -f "${state}/workflow"; touch "${state}/cleaned" ;;
+  "apply -f" | "wait --for=condition=Ready" | "delete podchaos,networkchaos,stresschaos" | "delete pod,networkpolicy") ;;
+  *) echo "fake kubectl: unhandled: $*" >&2; exit 1 ;;
+esac
