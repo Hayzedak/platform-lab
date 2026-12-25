@@ -16,11 +16,16 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Tool versions and the SHA-256 of each release archive: a tampered or swapped
+  # download fails the build instead of running in CI.
   KUBECONFORM_VERSION: v0.8.0
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
   KYVERNO_VERSION: v1.19.2
-  CHAOS_MESH_VERSION: v2.8.10
+  KYVERNO_SHA256: 357eaf1df8bc24ddd5a73979fadeaae6a032e8710f11af264229756e4956bf4a
   PROMETHEUS_VERSION: "3.17.0"
+  PROMETHEUS_SHA256: 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
   ALERTMANAGER_VERSION: "0.35.1"
+  ALERTMANAGER_SHA256: 626bb9ae4486e14044705a6d6a0394f2ad8e3bf40df918f18f15b3d3775aa069
 
 jobs:
   lint:
@@ -34,35 +39,26 @@ jobs:
 
       - name: Install kubeconform
         run: |
-          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin kubeconform
+          curl -sSLf -o /tmp/kubeconform.tgz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
 
-      - name: kubeconform (with CRD schemas for Argo CD)
+      - name: Every kind in use has a vendored schema
+        # New CRD kind? Run .github/scripts/vendor-schemas.py --update and commit tests/schemas/
+        run: python3 .github/scripts/vendor-schemas.py --check
+
+      - name: kubeconform (offline, vendored schemas)
+        # Schemas come from tests/schemas only (Kubernetes 1.35 + pinned CRDs), so no
+        # download can fail the build. Covers Argo CD apps, AKS manifests, Chaos Mesh
+        # experiments and the game-day load. Helm values files are not Kubernetes objects.
         run: |
-          # Helm values files are not Kubernetes objects
-          find gitops -name '*.yaml' ! -name '*values*.yaml' ! -path '*/values/*' ! -path 'gitops/chaos/*' -print0 \
+          find gitops scripts -name '*.yaml' ! -name '*values*.yaml' ! -path '*/values/*' -print0 \
             | xargs -0 kubeconform -strict -summary \
-                -schema-location default \
-                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
-
-      - name: kubeconform (Chaos Mesh experiments, schemas from the pinned CRDs)
-        # The CRDs catalog has no Chaos Mesh schemas, so build them from the same
-        # release the chart installs. Experiments are not synced by Argo CD.
-        run: |
-          mkdir -p /tmp/chaos-schemas && cd /tmp/chaos-schemas
-          curl -sSLf "https://raw.githubusercontent.com/chaos-mesh/chaos-mesh/${CHAOS_MESH_VERSION}/manifests/crd.yaml" -o crd.yaml
-          curl -sSLf "https://raw.githubusercontent.com/yannh/kubeconform/${KUBECONFORM_VERSION}/scripts/openapi2jsonschema.py" -o o2j.py
-          FILENAME_FORMAT='{kind}_{version}' python3 o2j.py crd.yaml > /dev/null
-          cd "$GITHUB_WORKSPACE"
-          kubeconform -strict -summary \
-            -schema-location '/tmp/chaos-schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            gitops/chaos/
+                -schema-location 'tests/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
       - name: Chart versions and shared config match across clouds
         run: python3 .github/scripts/check-chart-versions.py
-
-      - name: kubeconform (game-day load manifest)
-        run: kubeconform -strict -summary scripts/game-day/load.yaml
 
       - name: shellcheck
         run: shellcheck gitops/bootstrap/*.sh scripts/game-day/*.sh tests/game-day/kubectl tests/game-day/*.sh
@@ -81,8 +77,9 @@ jobs:
       - name: Install Kyverno CLI
         run: |
           base="https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}"
-          curl -sSL "${base}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin kyverno
+          curl -sSLf -o /tmp/kyverno.tgz "${base}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          echo "${KYVERNO_SHA256}  /tmp/kyverno.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/kyverno.tgz -C /usr/local/bin kyverno
 
       - name: Policy unit tests
         # Fails if a policy stops catching the bad fixture or starts flagging the good one
@@ -99,10 +96,11 @@ jobs:
           gh_dl=https://github.com/prometheus
           prom="prometheus-${PROMETHEUS_VERSION}.linux-amd64"
           am="alertmanager-${ALERTMANAGER_VERSION}.linux-amd64"
-          curl -sSL "${gh_dl}/prometheus/releases/download/v${PROMETHEUS_VERSION}/${prom}.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin --strip-components=1 "${prom}/promtool"
-          curl -sSL "${gh_dl}/alertmanager/releases/download/v${ALERTMANAGER_VERSION}/${am}.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin --strip-components=1 "${am}/amtool"
+          curl -sSLf -o /tmp/prom.tgz "${gh_dl}/prometheus/releases/download/v${PROMETHEUS_VERSION}/${prom}.tar.gz"
+          curl -sSLf -o /tmp/am.tgz "${gh_dl}/alertmanager/releases/download/v${ALERTMANAGER_VERSION}/${am}.tar.gz"
+          printf '%s  %s\n' "${PROMETHEUS_SHA256}" /tmp/prom.tgz "${ALERTMANAGER_SHA256}" /tmp/am.tgz | sha256sum -c -
+          sudo tar -xzf /tmp/prom.tgz -C /usr/local/bin --strip-components=1 "${prom}/promtool"
+          sudo tar -xzf /tmp/am.tgz -C /usr/local/bin --strip-components=1 "${am}/amtool"
 
       - name: Extract rules and Alertmanager configs
         run: python3 .github/scripts/extract-alerting.py /tmp/alerting

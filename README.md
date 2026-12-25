@@ -50,6 +50,7 @@ docs/runbooks/      # One runbook per alert family (linked from each alert's run
 docs/game-days/     # Game day template + plans
 scripts/game-day/   # Game-day runner: load, steady state, SLO-guarded chaos, cleanup, report
 .github/workflows/  # CI: fmt, validate, tflint, Trivy IaC scan, kubeconform, kyverno test, promtool/amtool
+tests/              # Kyverno policy tests, game-day runner tests, vendored kubeconform schemas
 ```
 
 ## Roadmap
