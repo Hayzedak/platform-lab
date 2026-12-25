@@ -1,0 +1,3 @@
+# Vendored JSON schemas for kubeconform (.github/scripts/vendor-schemas.py --update):
+# collapsed in diffs and left out of the repo's language stats.
+tests/schemas/** linguist-generated=true -diff
