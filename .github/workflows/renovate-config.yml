@@ -1,0 +1,26 @@
+name: renovate-config
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/renovate.json5", ".github/workflows/renovate-config.yml"]
+  pull_request:
+    paths: [".github/renovate.json5", ".github/workflows/renovate-config.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # renovate: datasource=npm depName=renovate
+  RENOVATE_VERSION: "45.54.4"
+
+jobs:
+  validate:
+    name: renovate-config-validator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Validate Renovate config (strict, fails on deprecated options too)
+        run: npx --yes --package "renovate@${RENOVATE_VERSION}" -- renovate-config-validator --strict

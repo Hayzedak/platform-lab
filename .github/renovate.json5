@@ -1,0 +1,103 @@
+// Dependency updates for platform-lab, as reviewable PRs (nothing merges itself).
+// Covers: Helm charts in Argo CD Applications and the AKS ApplicationSet, Terraform
+// providers/modules and tflint plugins, GitHub Actions (kept pinned by SHA), the
+// tool versions in workflows, and container images in plain manifests.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    // Keep `uses: owner/action@<sha> # vX.Y.Z` pins and update sha + comment together
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(chore)",
+  ],
+  timezone: "Africa/Lagos",
+  schedule: ["before 9am on monday"],
+  // Let a release sit for a few days before proposing it: most bad releases and
+  // hijacked packages are yanked within that window.
+  minimumReleaseAge: "3 days",
+  prConcurrentLimit: 5,
+  labels: ["dependencies"],
+  dependencyDashboard: {enabled: true},
+
+  // Argo CD Applications (single- and multi-source). The datasource (Helm repo or
+  // OCI registry) comes from each source's repoURL.
+  argocd: {
+    managerFilePatterns: ["/^gitops/apps/.+\\.ya?ml$/"],
+  },
+  // Container images in plain manifests
+  kubernetes: {
+    managerFilePatterns: ["/^gitops/workloads/.+\\.ya?ml$/", "/^scripts/game-day/.+\\.ya?ml$/"],
+  },
+
+  customManagers: [
+    {
+      // AKS ApplicationSet list elements: repoURL + chart + version, HTTPS Helm repos.
+      // The depName is the chart name, the same as the argocd manager's for the EKS
+      // Application, so both land in one branch/PR (renovate/<chart>-<major>.x).
+      // CI (.github/scripts/check-chart-versions.py) fails if the two ever differ.
+      customType: "regex",
+      description: "Helm charts in the AKS ApplicationSet",
+      managerFilePatterns: ["/^gitops/clusters/[^/]+/appsets/.+\\.ya?ml$/"],
+      matchStrings: [
+        "repoURL: (?<registryUrl>https://\\S+)\\s+chart: (?<depName>\\S+)\\s+version: (?<currentValue>\\S+)",
+      ],
+      datasourceTemplate: "helm",
+    },
+    {
+      // Same file, OCI charts (repoURL without a scheme, e.g. mcr.microsoft.com/...)
+      customType: "regex",
+      description: "OCI Helm charts in the AKS ApplicationSet",
+      managerFilePatterns: ["/^gitops/clusters/[^/]+/appsets/.+\\.ya?ml$/"],
+      matchStrings: [
+        "repoURL: (?<registry>[a-z0-9.-]+\\.[a-z]{2,}/\\S+)\\s+chart: (?<depName>\\S+)\\s+version: (?<currentValue>\\S+)",
+      ],
+      datasourceTemplate: "docker",
+      packageNameTemplate: "{{{registry}}}/{{{depName}}}",
+    },
+    {
+      // `# renovate: datasource=... depName=...` comments above a version in workflows
+      customType: "regex",
+      description: "Tool versions in GitHub workflows",
+      managerFilePatterns: ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      matchStrings: [
+        "#\\s*renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\s+\\S+: \"?(?<currentValue>[^\"\\s]+)\"?",
+      ],
+    },
+  ],
+
+  packageRules: [
+    {
+      description: "Workflow tool bumps need the release's SHA-256 updated by hand",
+      matchFileNames: [".github/workflows/gitops.yml"],
+      matchManagers: ["custom.regex"],
+      prBodyNotes: [
+        "⚠️ Update the matching `*_SHA256` in `.github/workflows/gitops.yml` from the release's checksums file. CI fails until you do (on purpose).",
+      ],
+    },
+    {
+      description: "Chart majors often change values: never group them, and flag them",
+      matchDatasources: ["helm", "docker"],
+      matchUpdateTypes: ["major"],
+      labels: ["dependencies", "breaking-change-review"],
+    },
+    {
+      description: "One PR per week for all GitHub Actions minor/patch updates",
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["minor", "patch", "digest"],
+      groupName: "GitHub Actions",
+    },
+    {
+      description: "Terraform providers and modules: group minor/patch per cloud",
+      matchManagers: ["terraform"],
+      matchFileNames: ["terraform/aws/**"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "Terraform (AWS)",
+    },
+    {
+      matchManagers: ["terraform"],
+      matchFileNames: ["terraform/azure/**"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "Terraform (Azure)",
+    },
+  ],
+}
