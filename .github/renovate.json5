@@ -71,7 +71,7 @@
       matchFileNames: [".github/workflows/gitops.yml"],
       matchManagers: ["custom.regex"],
       prBodyNotes: [
-        "⚠️ Update the matching `*_SHA256` in `.github/workflows/gitops.yml` from the release's checksums file. CI fails until you do (on purpose).",
+        "Action needed: update the matching `*_SHA256` in `.github/workflows/gitops.yml` from the release's checksums file. CI fails until you do (on purpose).",
       ],
     },
     {

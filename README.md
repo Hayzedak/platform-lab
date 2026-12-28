@@ -2,7 +2,7 @@
 
 A production-style, GitOps-driven Kubernetes platform on **AWS EKS** and **Azure AKS**, built the way I'd build one at work: everything in code, everything reviewed, nothing clicked in a console.
 
-> Status: ✅ Phase 1 (foundations) · ✅ Phase 2 (GitOps + Gateway API) · ✅ Phase 3 (scaling & cost) · ✅ Phase 4 (observability) · ✅ Phase 5 (security) · ✅ Phase 6 (AKS) · 🚧 Phase 7 (reliability). See the [roadmap](#roadmap).
+> Status: Phases 1-6 (foundations, GitOps + Gateway API, scaling & cost, observability, security, AKS) are done. Phase 7 (reliability) is in progress. See the [roadmap](#roadmap).
 
 ## Architecture
 
@@ -59,13 +59,13 @@ tests/              # Kyverno policy tests, game-day runner tests, vendored kube
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS, managed node group, IRSA / Pod Identity, Terraform CI | ✅ |
-| 2. GitOps | Argo CD app-of-apps ✅, cert-manager ✅, AWS Load Balancer Controller ✅, External Secrets (AWS Secrets Manager) ✅, Gateway API on a shared ALB ✅ | ✅ |
-| 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets) ✅, metrics-server + HPA ✅, PodDisruptionBudgets ✅, OpenCost with cost-per-namespace rules and dashboard ✅ | ✅ |
-| 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana) ✅, add-on ServiceMonitors ✅, Loki on S3 + Grafana Alloy ✅, Tempo on S3 + OTLP via Alloy ✅, platform alerts + burn-rate SLOs as code ✅, rules and Alertmanager routing checked with promtool/amtool in CI ✅ | ✅ |
-| 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | ✅ |
-| 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault) ✅, hub-and-spoke Argo CD with ApplicationSets for AKS ✅, Loki/Tempo on Azure Blob with workload identity ✅, Gateway API on AKS with Application Gateway for Containers ✅ | ✅ |
-| 7. Reliability | Chaos Mesh (namespace opt-in, security mode) ✅, experiments as code + SLO-guarded workflow ✅, runbooks linked from every alert ✅, game day template + first plan ✅, scripted game-day runner (SLO abort guard, auto cleanup, Markdown report, tested in CI without a cluster) ✅, first game day run | 🚧 |
+| 1. Foundations | VPC (3 AZ, private subnets, NAT), EKS, managed node group, IRSA / Pod Identity, Terraform CI | Done |
+| 2. GitOps | Argo CD app-of-apps, cert-manager, AWS Load Balancer Controller, External Secrets (AWS Secrets Manager), Gateway API on a shared ALB | Done |
+| 3. Scaling & cost | Karpenter (spot + on-demand, consolidation, disruption budgets), metrics-server + HPA, PodDisruptionBudgets, OpenCost with cost-per-namespace rules and dashboard | Done |
+| 4. Observability | kube-prometheus-stack (Prometheus, Alertmanager, Grafana), add-on ServiceMonitors, Loki on S3 + Grafana Alloy, Tempo on S3 + OTLP via Alloy, platform alerts + burn-rate SLOs as code, rules and Alertmanager routing checked with promtool/amtool in CI | Done |
+| 5. Security | Kyverno policies (Audit, Deny for workloads, CLI-tested in CI), Trivy Operator, Pod Security Admission labels in Git, default-deny network policies | Done |
+| 6. Multi-cloud | AKS with Terraform (CNI Overlay + Cilium, Entra ID RBAC, workload identity, Key Vault), hub-and-spoke Argo CD with ApplicationSets for AKS, Loki/Tempo on Azure Blob with workload identity, Gateway API on AKS with Application Gateway for Containers | Done |
+| 7. Reliability | Chaos Mesh (namespace opt-in, security mode), experiments as code + SLO-guarded workflow, runbooks linked from every alert, game day template + first plan, scripted game-day runner (SLO abort guard, auto cleanup, Markdown report, tested in CI without a cluster). Still to do: first live game day | In progress |
 
 ## Getting started
 
