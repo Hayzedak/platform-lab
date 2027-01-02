@@ -68,10 +68,10 @@
   packageRules: [
     {
       description: "Workflow tool bumps need the release's SHA-256 updated by hand",
-      matchFileNames: [".github/workflows/gitops.yml"],
+      matchFileNames: [".github/workflows/gitops.yml", ".github/workflows/terraform.yml"],
       matchManagers: ["custom.regex"],
       prBodyNotes: [
-        "Action needed: update the matching `*_SHA256` in `.github/workflows/gitops.yml` from the release's checksums file. CI fails until you do (on purpose).",
+        "Action needed: update the matching `*_SHA256` in the same workflow from the release's checksums file. CI fails until you do (on purpose).",
       ],
     },
     {

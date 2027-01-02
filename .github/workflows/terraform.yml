@@ -63,10 +63,18 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # Trivy is installed from the release tarball with a pinned SHA-256 instead of
+      # aquasecurity/trivy-action, whose tags were hijacked in March 2026 (CVE-2026-33634).
+      - name: Install Trivy (checksum-verified)
+        env:
+          # renovate: datasource=github-releases depName=aquasecurity/trivy extractVersion=^v(?<version>.+)$
+          TRIVY_VERSION: 0.77.0
+          TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        run: |
+          curl -fsSLo trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          tar xzf trivy.tgz trivy && sudo install trivy /usr/local/bin/trivy && rm trivy trivy.tgz
+
       - name: Trivy config scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: config
-          scan-ref: terraform
-          severity: HIGH,CRITICAL
-          exit-code: "0" # report-only while the platform is being built
+        # report-only while the platform is being built
+        run: trivy config --skip-version-check --severity HIGH,CRITICAL --exit-code 0 terraform
